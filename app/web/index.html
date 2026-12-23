@@ -1,0 +1,166 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>助跑AI 文本知识库</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/apple.css">
+<link rel="icon" href="/favicon.ico?v=1.7.1" sizes="any">
+  <link rel="icon" type="image/png" sizes="256x256" href="/logo.png?v=1.7.1">
+<link rel="apple-touch-icon" href="/logo-96.png?v=1.7.1">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h9a3 3 0 0 1 3 3v13H7a3 3 0 0 0-3 3V4z"/><path d="M20 4h-1v16"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="M16 10l6-3v10l-6-3"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><path d="M7 3v6a4 4 0 0 0 4 4h6"/><path d="M17 3v6a4 4 0 0 1-4 4H7"/><circle cx="7" cy="20" r="2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></symbol>
+  <symbol id="i-clean" viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M14 6l3 3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-6h8v6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-reader" viewBox="0 0 24 24"><path d="M3 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3z"/><path d="M21 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="i-mind" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="20" cy="18" r="2"/><path d="M6 12h6a3 3 0 0 0 3-3V8" /><path d="M6 12h6a3 3 0 0 1 3 3v3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="3" width="6" height="5" rx="1"/><rect x="9" y="16" width="6" height="5" rx="1"/><path d="M6 8v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M12 15v1"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M9 7H5v6h4c0 3-2 4-4 4"/><path d="M20 7h-4v6h4c0 3-2 4-4 4"/></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><circle cx="4.5" cy="19" r="2"/><circle cx="19.5" cy="19" r="2"/><circle cx="12" cy="14" r="2"/><path d="M12 6.5v5.5M10.5 15.3L6 17.8M13.5 15.3L18 17.8"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
+  <symbol id="i-root" viewBox="0 0 24 24"><path d="M12 3v8M12 11c0 4-3 5-5 9M12 11c0 4 3 5 5 9M12 13v9M8 21h8"/><path d="M6 3h12"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 12.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 7l9 4 9-4M12 11v10" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="logo" src="/logo.png" alt="助跑AI 文本知识库">
+      <div class="brand-text">
+        <div class="brand-title">助跑AI 文本知识库</div>
+        <div class="brand-sub">AI 文本知识库 · 本地运行</div>
+      </div>
+    </div>
+    <button class="new-chat-btn" id="btnNewChat" title="新会话：告诉 AI 想要什么知识，直接调用本地知识库生成逻辑图 / 架构图">
+      <svg><use href="#i-chat"/></svg><span>新会话</span><em>AI 调用本地知识库</em>
+    </button>
+    <nav class="nav" id="nav">
+      <div class="nav-label">工作台</div>
+      <a class="nav-item" data-view="dashboard"><svg><use href="#i-grid"/></svg><span>总览</span></a>
+      <a class="nav-item" data-view="library"><svg><use href="#i-book"/></svg><span>文本库</span></a>
+      <a class="nav-item" data-view="convert"><svg><use href="#i-flow"/></svg><span>转换文本库</span></a>
+      <a class="nav-item" data-view="organize"><svg><use href="#i-box"/></svg><span>整理数据库</span></a>
+      <a class="nav-item" data-view="files"><svg><use href="#i-folder"/></svg><span>文件工作台</span></a>
+      <a class="nav-item" data-view="reader"><svg><use href="#i-reader"/></svg><span>沉浸阅读</span></a>
+      <div class="nav-label">知识</div>
+      <a class="nav-item" data-view="knowledge"><svg><use href="#i-network"/></svg><span>知识架构</span></a>
+      <a class="nav-item" data-view="graph"><svg><use href="#i-root"/></svg><span>知识图谱</span></a>
+      <a class="nav-item" data-view="structure"><svg><use href="#i-tree"/></svg><span>结构图</span></a>
+      <a class="nav-item" data-view="speakers"><svg><use href="#i-user"/></svg><span>人物库</span></a>
+      <div class="nav-label">创作</div>
+      <a class="nav-item" data-view="pipeline"><svg><use href="#i-flow"/></svg><span>内容流水线</span></a>
+      <a class="nav-item" data-view="studio"><svg><use href="#i-bolt"/></svg><span>思维整理风暴</span></a>
+      <a class="nav-item" data-view="domains"><svg><use href="#i-grid"/></svg><span>领域管理</span></a>
+      <a class="nav-item nav-add-skill" id="navSkillAdd" title="新建自由模板（自定义技能）"><svg><use href="#i-plus"/></svg><span>自由模板</span><span class="nav-plus">＋</span></a>
+      <div class="nav-label">系统</div>
+      <a class="nav-item" data-view="settings"><svg><use href="#i-gear"/></svg><span>设置</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="sf-duo">
+        <div class="status-card" id="statusCard">
+          <div class="status-row"><span class="dot" id="aiDot"></span><span id="aiText">AI 状态检测中…</span></div>
+          <div class="status-row small"><span class="dot dot-eng" id="engDot"></span><span id="engText">转写引擎检测中…</span></div>
+        </div>
+        <div class="skills-card" title="自由模板：自定义技能，按你的方法整理文档">
+          <div class="skc-head"><span>自由模板</span><button class="skc-add" id="skAdd" title="新建自由模板（最多 8 个）">＋</button></div>
+          <div class="skc-list" id="skcList"><span class="skc-empty">点 ＋ 新建</span></div>
+        </div>
+      </div>
+      <button class="sf-pack" id="btnAssetPack" title="把文本库、整理库、知识架构与图谱打成资产包，可导入 Obsidian / Notion / 飞书 / 腾讯文档 / Google 文档"><svg><use href="#i-box"/></svg><span>产出资产包</span><em>可分享 · 可导入</em></button>
+      <div class="version" id="appVersion">v1.10.0 · 本地运行</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 id="viewTitle">总览</h1>
+        <span class="crumb" id="viewSub"></span>
+      </div>
+      <div class="topbar-right">
+        <div class="searchbox">
+          <svg><use href="#i-search"/></svg>
+          <input id="globalSearch" placeholder="搜索标题、正文、摘要…" autocomplete="off">
+        </div>
+        <button class="icon-btn" id="themeBtn" title="外观：浅色 / 深色"><svg><use href="#i-sun"/></svg></button>
+        <button class="btn btn-primary" id="btnNewEntry"><svg><use href="#i-plus"/></svg>新建文本</button>
+      </div>
+    </header>
+    <section class="content" id="content"></section>
+  </main>
+</div>
+
+<!-- 新建 / 编辑文本 弹窗 -->
+<div class="modal-mask" id="modalMask" hidden>
+  <div class="modal" id="entryModal">
+    <div class="modal-head">
+      <h3 id="modalTitle">新建文本</h3>
+      <button class="icon-btn" id="modalClose"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field-row">
+        <label class="field"><span>标题（留空自动生成）</span><input id="fTitle" placeholder="标题"></label>
+        <label class="field small"><span>作者 / 出处人</span><input id="fAuthor" placeholder="如：某大牛"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>来源平台</span>
+          <select id="fPlatform">
+            <option value="">未标注</option><option>小红书</option><option>抖音</option>
+            <option>哔哩哔哩</option><option>YouTube</option><option>推特</option>
+            <option>公众号</option><option>书籍</option><option>播客</option><option>其他</option>
+          </select>
+        </label>
+        <label class="field"><span>分类</span><select id="fCategory"></select></label>
+      </div>
+      <label class="field"><span>标签（逗号分隔）</span><input id="fTags" placeholder="如：认知, 增长"></label>
+      <label class="field"><span>正文内容（粘贴到这里）</span>
+        <textarea id="fContent" rows="12" placeholder="把要收录的文字粘贴进来…"></textarea></label>
+      <div class="field-row">
+        <label class="check"><input type="checkbox" id="fAutoClean" checked> 入库时自动清理口水话/废话</label>
+        <label class="check"><input type="checkbox" id="fAutoAI" checked> 保存后 AI 自动穿透（分类 · 打标 · 归架构 · 出结构图 · 提问并解答）</label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="hint" id="modalHint"></span>
+      <div class="spacer"></div>
+      <button class="btn" id="modalCancel">取消</button>
+      <button class="btn btn-primary" id="modalSave">保存入库</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+<script src="/graph.js"></script>
+<script src="/ai.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

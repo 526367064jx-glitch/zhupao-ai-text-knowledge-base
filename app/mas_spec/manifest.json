@@ -1,0 +1,156 @@
+{
+  "name": "multi-agent-standard",
+  "version": "1.1.0",
+  "conformanceLevels": [
+    {
+      "id": "L1",
+      "name": "契约与闸门",
+      "requires": [
+        "CAP.FS.RW"
+      ],
+      "desc": "单模型分轮扮演六角色，四交接物 + G0/G1/G3/G4 闸门"
+    },
+    {
+      "id": "L2",
+      "name": "并发派发",
+      "requires": [
+        "CAP.FS.RW",
+        "CAP.AGENT.SPAWN",
+        "CAP.AGENT.WAIT"
+      ],
+      "desc": "S1 与 S4 真并发，上限 8"
+    },
+    {
+      "id": "L3",
+      "name": "自动采集",
+      "requires": [
+        "CAP.WEB.READ"
+      ],
+      "desc": "Scout 自动抓取外部素材"
+    },
+    {
+      "id": "L4",
+      "name": "周期运行",
+      "requires": [
+        "CAP.SCHEDULE"
+      ],
+      "desc": "定时触发整条流水线"
+    }
+  ],
+  "domains": [
+    {
+      "id": "ai",
+      "label": "AI 自媒体号",
+      "profile": "profiles/ai.profile.json",
+      "defaultTemplate": "B"
+    },
+    {
+      "id": "beauty",
+      "label": "美发号",
+      "profile": "profiles/beauty.profile.json",
+      "defaultTemplate": "A"
+    }
+  ],
+  "domainIsolation": {
+    "declaration": "00_素材/domain.json",
+    "rule": "每个项目绑定恰好一个域；用户未声明必须问，禁止推断",
+    "separateRoots": true,
+    "sharedAllowed": [
+      "原始素材候选",
+      "平台契约",
+      "闸门代码"
+    ],
+    "sharedForbidden": [
+      "选题包",
+      "母稿",
+      "平台卡",
+      "已成型的钩子或案例"
+    ]
+  },
+  "roles": [
+    "lead",
+    "scout",
+    "shaper",
+    "writer",
+    "splitter",
+    "critic"
+  ],
+  "phases": [
+    "S-1",
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6"
+  ],
+  "parallelPhases": [
+    "S1",
+    "S4"
+  ],
+  "maxConcurrent": 8,
+  "maxRejectPerArtifact": 2,
+  "gates": [
+    {
+      "id": "G0",
+      "name": "域门",
+      "blocking": true
+    },
+    {
+      "id": "G1",
+      "name": "素材门",
+      "blocking": true
+    },
+    {
+      "id": "G2",
+      "name": "简报门",
+      "blocking": true
+    },
+    {
+      "id": "G3",
+      "name": "母稿门",
+      "blocking": true
+    },
+    {
+      "id": "G4",
+      "name": "平台卡门",
+      "blocking": true
+    },
+    {
+      "id": "G5",
+      "name": "发布门",
+      "blocking": true
+    },
+    {
+      "id": "G6",
+      "name": "污染门",
+      "blocking": true,
+      "threshold": "foreignTerms 命中 >= 3 次"
+    }
+  ],
+  "charsPerSecond": 4.3,
+  "artifacts": [
+    "00_素材/domain.json",
+    "00_素材/materials.json",
+    "01_简报/brief.json",
+    "02_母稿/master.md",
+    "03_平台/<platform>.md",
+    "04_发布/发布清单.md"
+  ],
+  "files": {
+    "spec": "SPEC.md",
+    "prompt": "system-prompt.md",
+    "bundler": "tools/masctl.py",
+    "schemas": [
+      "schemas/domain.schema.json",
+      "schemas/materials.schema.json",
+      "schemas/brief.schema.json",
+      "schemas/platforms.contract.json"
+    ],
+    "profiles": [
+      "profiles/ai.profile.json",
+      "profiles/beauty.profile.json"
+    ]
+  }
+}

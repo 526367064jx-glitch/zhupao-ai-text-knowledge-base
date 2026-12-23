@@ -1,0 +1,84 @@
+{
+  "$comment": "平台契约：数据驱动，加平台不改代码。speech=true 表示按 4.3 字/秒校字数。",
+  "version": "1.0",
+  "charsPerSecond": 4.3,
+  "platforms": [
+    {
+      "key": "douyin",
+      "label": "抖音",
+      "meta": [
+        "时长",
+        "目标字数"
+      ],
+      "sections": [
+        "前3秒钩子",
+        "口播正文",
+        "结尾追更钩",
+        "封面文案"
+      ],
+      "speech": true,
+      "speechSection": "口播正文"
+    },
+    {
+      "key": "shipinhao",
+      "label": "视频号",
+      "meta": [
+        "时长",
+        "目标字数"
+      ],
+      "sections": [
+        "开场（我凭什么讲）",
+        "口播正文",
+        "结尾引导",
+        "封面文案"
+      ],
+      "speech": true,
+      "speechSection": "口播正文"
+    },
+    {
+      "key": "xiaohongshu",
+      "label": "小红书",
+      "meta": [
+        "形态",
+        "目标字数"
+      ],
+      "sections": [
+        "标题",
+        "封面文案",
+        "正文",
+        "互动问句"
+      ],
+      "speech": false,
+      "speechSection": null
+    },
+    {
+      "key": "x",
+      "label": "推特 X",
+      "meta": [
+        "形式"
+      ],
+      "sections": [
+        "第一行钩子",
+        "正文"
+      ],
+      "speech": false,
+      "speechSection": null
+    },
+    {
+      "key": "youtube",
+      "label": "YouTube",
+      "meta": [
+        "时长",
+        "目标字数"
+      ],
+      "sections": [
+        "标题",
+        "缩略图文案",
+        "前30秒承诺",
+        "章节"
+      ],
+      "speech": false,
+      "speechSection": null
+    }
+  ]
+}

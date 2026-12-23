@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mas://domain.schema.json",
+  "title": "域声明",
+  "type": "object",
+  "required": [
+    "domain",
+    "declared_by",
+    "at"
+  ],
+  "properties": {
+    "domain": {
+      "type": "string",
+      "enum": [
+        "ai",
+        "beauty",
+        "generic"
+      ]
+    },
+    "declared_by": {
+      "type": "string",
+      "enum": [
+        "user",
+        "lead"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "minLength": 8
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

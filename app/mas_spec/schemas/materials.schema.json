@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mas://materials.schema.json",
+  "title": "素材卡集合",
+  "type": "object",
+  "required": [
+    "account",
+    "items"
+  ],
+  "properties": {
+    "account": {
+      "type": "string",
+      "enum": [
+        "ai",
+        "beauty",
+        "generic"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/card"
+      }
+    }
+  },
+  "$defs": {
+    "card": {
+      "type": "object",
+      "required": [
+        "id",
+        "origin",
+        "platform",
+        "excerpt",
+        "claim",
+        "trust",
+        "captured_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "user",
+            "browser"
+          ]
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "youtube",
+            "x",
+            "douyin",
+            "xiaohongshu",
+            "shipinhao",
+            "other"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 8
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 4
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "trust": {
+          "type": "string",
+          "enum": [
+            "high",
+            "mid",
+            "low"
+          ]
+        },
+        "captured_at": {
+          "type": "string",
+          "minLength": 8
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "browser"
+              }
+            },
+            "required": [
+              "origin"
+            ]
+          },
+          "then": {
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "url": {
+                "minLength": 8
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

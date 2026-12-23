@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mas://brief.schema.json",
+  "title": "选题包",
+  "type": "object",
+  "required": [
+    "account",
+    "angle",
+    "hook",
+    "audience",
+    "evidence_ids",
+    "proof_point",
+    "structure",
+    "template",
+    "real_detail"
+  ],
+  "properties": {
+    "account": {
+      "type": "string",
+      "enum": [
+        "ai",
+        "beauty",
+        "generic"
+      ]
+    },
+    "angle": {
+      "type": "string",
+      "minLength": 6
+    },
+    "hook": {
+      "type": "string",
+      "minLength": 6
+    },
+    "audience": {
+      "type": "string"
+    },
+    "evidence_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "proof_point": {
+      "type": "string",
+      "minLength": 4
+    },
+    "structure": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "none"
+      ]
+    },
+    "real_detail": {
+      "type": "string",
+      "minLength": 6
+    },
+    "risk_notes": {
+      "type": "string"
+    }
+  }
+}
