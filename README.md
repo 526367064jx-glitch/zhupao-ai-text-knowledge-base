@@ -1,356 +1,317 @@
-> **本仓库说明（GitHub 版本）**
->
-> - 这是「助跑AI 文本知识库」v1.13.0 的源码与文档仓库：`app/`（Python 后端与前端 `app/web/`、`app/mas_spec/`）、`source/launcher_app.cs`（Windows 启动器）、`tools/`（打包脚本）、`wv2/`（WebView2 载入器）、`docs/`（要求文档总集）、`README.md`、`CHANGELOG.md`、`打包说明.md`。
-> - `app/config.json` 中的 `llm.api_key` 已清空，运行前请在设置里填写你自己的密钥；数据目录不包含在本仓库中。
-> - 打包好的 `助跑AI 文本知识库.exe`（约 3.3 GB）超过 GitHub 单文件 100 MB 限制，未包含在本仓库。
-# 文本数据库 · 一人公司思想知识库
+# 助跑AI 文本知识库 · Zhupao AI Text Knowledge Base
 
-> **v1.13.0 新增**：知识架构领域横排到树上方、去掉「来龙去脉」抽屉把空间让给画布；知识图谱加左侧索引列、节点放大、按知识体系统一色系并与架构图联动；人物库按人名聚合全部关联文章与出现上下文；内容流水线新增并默认进入「**执行官分发**」（AI执行官 / 美发执行官 × 4 视角 × 9 平台，按《全平台自媒体完整方案.md》规则去口水化 · 换视角 · 分平台表达）。打包 exe 已重建并实测。
+> **v1.13.0 · Windows 桌面端 · 本地优先的「一人公司」思想知识库**
+> 从文本收录，到整理、组合、风暴、知识架构、知识图谱、人物库、内容流水线与平台分发 —— 全部在你自己的电脑里完成。
+> **A local-first idea & knowledge base for the one-person company**: capture, clean, organize, combine, brainstorm, structure, graph and distribute — all on your own machine.
 
-
-> 本地优先、零云端依赖的「文本收录 → 整理 → 组合 → 风暴 → 平台脚本」系统。
-> 界面参照 Captae 的桌面质感；转写引擎直接复用 Captae 自带的 Python + faster-whisper + ffmpeg + yt-dlp。
+**一句话 / One line:**
+把口语、长文、视频与网页，沉淀成一套可检索、可追溯、可再表达、可直接分发为平台稿的**个人思想数据库**。
+Turn messy raw input into a searchable, traceable, re-expressible personal knowledge system — and then into platform-ready drafts.
 
 ---
 
-## 一、怎么启动
+## 中文
 
-> **v1.10.0 新增**：侧栏底部新增「**产出资产包**」，一键把文本库、整理数据库、知识架构、知识图谱打成 zip 资产包：内含带 YAML 属性的 Markdown（Obsidian 原生，解压即打开）、按分类合并的全文、索引 CSV、层级大纲、交互图谱 HTML + Obsidian canvas + JSON、可选 Word 合集 .docx，并附《00_开始使用.md》写明 Obsidian / Notion / Google 文档 / 飞书 / 腾讯文档 的导入步骤；包内不含 API 密钥与配置；产出位置固定为 exe 同级 `助跑AI_产出\资产包\`。实测 889 篇全量打包（含 Word 合集）约 17 秒。
->
-> **v1.9.0 新增**：左侧边栏新增「转换文本库」分组（音频转文本 / 视频转文本 / 图片转文本 / 网页下载视频），从总览移入；侧栏底部新增「自由模板」卡（＋新建自定义技能，最多 8 个，内置费曼学习法 / SQ3R / 康奈尔 / 卡片盒 / 逻辑结构大纲 5 个预设），可与状态卡并排，按模板一键整理文档并产出到 `09_自由模板`；文本库四栏布局优化、自由模板可一键套用。
->
-> **v1.8.0 新增**：文本库升级为四栏（文件夹 / 分类 / 文章 / 预览），左侧可添加并递归扫描任意文件夹（子文件夹全部列出），勾选后导入「未分类」并打「待整理」标签；条目「去口水化」一键确认替换原文；总览新增「音频转文本」「视频转文本」入口（本地音频/视频文件直接上传转写）；沉浸阅读可换主题/字体/字号/背景色/文字色，并可在新会话中用一句话让 AI 调整；用户设置持久化到 `助跑AI_数据\data\config.json`，升级不再丢失；修复无 CUDA 时转写报 cublas 错误（自动回退 CPU）。
->
-> **v1.7.1**：：文本库「AI 全量扫描」（逐个读内容 → API 识别主题 → 自动归类，无合适分类自动新建；完成后弹确认报告）；「分类管理」（新建/改名/改父级/删除）与拖拽改分类；左侧边栏固定不再滚动，界面 2.0 苹果化（毛玻璃/彩色渐变/2.5D 悬浮）。
-> v1.6.0：AI 默认穿透每篇文本（分类/打标/归档/知识架构/提问并给答案/出结构图）；左上角「新会话」智能体（语音/拖拽/网页）；「整理数据库」视图。详见 CHANGELOG。
+### 一、这是什么
 
-**双击 `助跑AI 文本知识库.exe`** 即可（单文件，3.2 GB，不弹黑框，不依赖外部浏览器窗口）。
-它会在自己的桌面窗口里直接运行整个界面（内嵌 WebView2 浏览器内核，与 DeepSeek Harness 桌面端同一思路）：
-- 后台启动内置服务 → 在自己的原生窗口里显示界面（带回窗口标题栏、图标、最小化/最大化/关闭，无地址栏）；
-- 记住上次窗口的位置和大小；单实例，重复双击会把已有窗口唤到前台；
-- 系统托盘常驻：右键 `打开主界面` / `打开数据文件夹` / `打开文件库` / `退出`；双击托盘图标唤出窗口；
-- 点窗口右上角关闭或托盘「退出」会同时结束内置服务进程。
+**助跑AI 文本知识库** 是一个 Windows 桌面应用：一个本地优先、零云端依赖的「文本收录 → 整理 → 组合 → 风暴 → 平台脚本」系统。
 
-> 运行环境：**完全免安装、零外部依赖**。Python + faster-whisper + ffmpeg + ffprobe + yt-dlp + 模型
-> 与界面内嵌浏览器引擎所需组件全部打包进 exe；首次启动释放到 `%LOCALAPPDATA%\ZhuPaoAI\1.13.0\`（约 3 GB，一次性）。
-> 界面内嵌引擎使用系统自带的 Microsoft Edge WebView2 Runtime（Windows 11 及装有 Edge 的 Windows 10 默认具备），
-> 不再调用外部浏览器窗口。
+- 界面是自绘的桌面级 App（WebView2 内嵌原生窗口，带标题栏/托盘/单实例，不弹黑框、不依赖外部浏览器窗口）；
+- 后端是纯标准库 Python HTTP 服务 + SQLite；转写引擎直接复用内置的 Python + faster-whisper + ffmpeg + yt-dlp；
+- 打包为**单个 exe**（完全免安装、零外部依赖），首次启动释放运行时到 `%LOCALAPPDATA%\ZhuPaoAI\<版本>\`；
+- 全部数据（数据库、媒体、转写稿、日志）保存在本机，可整体备份/搬家。
 
-> 重新编译 exe（如修改了启动器或源码）：见 `打包说明.md`（源码在 `源码与构建记录\` 内，启动器为 `source/launcher_app.cs`）。
+**目标用户**：一人公司、自媒体创作者、知识工作者——把每天接触到的播客、视频、课程、文章、聊天记录收进来，变成能反复使用、能组合、能输出成内容的「思想资产」。
 
----
+### 二、主题思想与核心
 
-## 二、你的每条需求，对应到哪个功能
+> **「输入乱、输出乱，是因为中间没有一套自己的知识结构；这个软件就是替你把结构长出来。」**
 
-| 你的要求 | 系统里的落点 |
+五个核心理念：
+
+1. **原文永远不被污染**：每条内容是独立母本；编辑生成新版本（`entry_versions`），历史永久保留、可回滚；组合、风暴、平台稿都是**新条目**并记录血缘，不改原文。
+2. **离线也可用，AI 是增强而非依赖**：不配置任何 AI Key，离线规则引擎照样能完成去口水、结构化、导图、组合、风暴、平台脚本；配置后效果更好，AI 失败自动降级到本地引擎。
+3. **可追溯**：谁说的（人物库）、出自哪一条（来源 id / 链接 / 时间戳）、怎么改的（时间线/批注/版本）、产出在哪（文件库/输出记录）全部留痕。
+4. **知识要长成体系**：知识架构（主干→枝→细枝→叶→花→果）、知识图谱、领域管理、Obsidian 兼容导出——你的知识不是一条条孤岛，而是一棵树/一张网。
+5. **从思想到分发**：内容流水线的「执行官分发」把一条素材按 4 视角 × 9~16 平台改写成可直接发布的平台稿（去口水、换视角、按平台规则表达），把"想法"变成"可发布的东西"。
+
+### 三、核心能力
+
+| 模块 | 能做什么 |
 |---|---|
-| 我可以往里边添加东西，粘贴即可 | 「文本库 → 新建文本」粘贴入库，可自动清洗口水话 |
-| 有日期戳 | 每条自动带 `created_at`，列表/详情/组织架构图都显示日期 |
-| 后加的东西不能和原来的“污染” | 每条是独立母本；编辑会生成新版本（`entry_versions`），历史永久保留，可回滚；组合/风暴产出是**新条目**并记录血缘，不改原文 |
-| 把它变成一个组织架构图 | 「结构图 → 知识库组织架构图」按 分类 → 条目（含日期戳）自动生成可折叠树 |
-| 对两篇内容组合出新内容 | 「组合工坊」勾选 2 篇 → 整合润色 |
-| 三个、四个……甚至几十个也能组合 | 组合工坊不限篇数（上限 200）：≤4 篇直接整合，>4 篇自动分组各自成稿再收束成一篇 |
-| 组合出来的要润色、综合表达 | 配置 AI 后走 AI 润色；未配置则用离线整合引擎 |
-| 组织架构要能自动识别文本并填充 主干/枝/细枝/叶/花/果 | 「知识架构」工具栏「自动识别文本」：离线关键词聚类出 领域→枝→细枝→叶→花→果，一键生成（可先预览、可选重建） |
-| 领域名太散（“信息”“老师”“事情”这种）要能收敛 | 「知识架构 → 领域管理」：一眼看到每个领域的节点数与“过泛”标记，可**改名**（主干标题跟着变）或**合并**进真正的主题（节点整体迁到目标主干下）；系统还给出同义改名/合并建议，一键应用。自动识别时也会先把同义词归并、过泛领域折进「综合认知」 |
-| 组织架构要能导出大纲 | 工具栏「导出大纲」：把整棵树导成 Markdown（`文件库\02_知识架构\组织架构大纲.md`），含 领域 → 主干 → 枝 → 细枝 → 叶（带来源 #id）→ 花/果，可直接喂给 AI 或粘进 Obsidian |
-| 把口语叙事重排成真正有逻辑、有方法的再表达稿 | 「思想整理」：左边选条目或直接粘贴 → 右侧出「他到底在讲什么（主张）」「问题→原因→方法→证据→边界」逻辑链与骨架、他给的方法、支撑材料、边界与代价、原话，以及一整篇重写稿；可保存为派生条目（自动落到 `文件库\04_思维风暴`），或一键拿去风暴 |
-| 对我粘贴的文本做思维风暴，拓展更多知识/方面、补充没讲透的地方 | 「思维风暴」：8 个深挖角度 + 可补厚的知识点 + 边界反例 + 你的口吻拓展稿 |
-| 把视频变成文本（只下 MP3，无 MP3 下 360p 再转写） | 「转写工坊」：粘贴链接，选 MP3 / 360p，自动 yt-dlp 下载 → faster-whisper 转写 |
-| 文本库能对内容整理：去废话口水话 | 详情页「去口水话」按钮 / 入库时自动清洗 |
-| 用思维导图原理拆解、重构，再放进数据库 | 「生成导图」：拆成层级导图并生成“重构文本”，可保存；入库即自动生成导图 |
-| 软件感觉像那个视频下载软件 | 深色桌面级 UI，左栏导航 + 卡片 + 进度条 + 状态灯；无系统标题栏红黄绿三键，左上角为自绘 Logo |
-| 要一个设置的地方，能设置各种功能含导出 | 「设置」页：AI 模型、转写引擎（内置/手动指定）、下载参数、功能开关、导出偏好、数据与备份 |
-| 参考 GitHub 现成文本/智能库 | 见文末「可借鉴的开源项目」 |
+| **文本库** | 四栏布局：文件夹 / 分类 / 文章 / 预览；粘贴入库、递归扫描本地文件夹导入、打「待整理」标签；每条自动带日期戳；版本历史与回滚 |
+| **转换文本库** | 音频转文本（本地文件或链接）、视频转文本、图片 OCR 转文本、网页视频下载（yt-dlp；只下 MP3 或 360p）并自动转写；`#/transcribe` `#/ocr` 旧路由保留 |
+| **AI 穿透** | 可选「自动穿透」：解析/OCR → AI 摘要、论点、证据、边界、问题与答案、标签、分类 → 挂入知识架构 → 导出结构图 → 写入整理数据库；支持 Word/PDF/Excel/PPT/图片/网页/TXT |
+| **去口语化 / 去重** | 一键把口语填充词（呃、啊、那个、就是说…）与重复语气去掉、按句/段去重、规范空格；可批量清洗全部；一键替换原文并记录完成时间 |
+| **思想整理** | 把口语化、跳跃的叙事重排成「主张 → 问题→原因→方法→证据→边界 逻辑链 → 方法 → 支撑材料 → 边界与代价 → 原话 → 整篇重写稿」；可保存为派生条目 |
+| **思维风暴** | 选条目或粘贴原文 → 8 个深挖角度 + 可补厚的知识点 + 边界反例 + 你的口吻拓展稿；问题必须给出基于原文证据的答案 |
+| **组合工坊** | 勾选 2 篇以上（上限 200）→ 整合润色；>4 篇自动分组各自成稿再收束成一篇 |
+| **知识架构** | 主干→枝→细枝→叶→花→果六层树；「思维逻辑图」（显性结构 + 隐性根系）；批注、关联（显性/隐性/跨领域）、从文本库导入、融合所选（保留血缘）、待凝练区；领域管理（改名/合并/同义建议/过泛标记）；导出大纲 Markdown |
+| **知识图谱** | 分类/来源/条目/关键词/知识节点自动连网，力导向布局持续微动；缩放、拖拽、悬停高亮、搜索定位；左侧索引列；导出交互 HTML 与 Obsidian `.canvas` |
+| **结构图 / 导图** | 单篇思维导图、知识库组织架构图、七类结构图导出为 PNG/JPG/PDF；一键导出多格式分享用 |
+| **人物库** | 按人名聚合：出现在多少篇文章、多少次、涉及多少分类、多少字；点开看全部关联文章与每一处上下文；自动识别过滤模型名/机构名/口语片段 |
+| **内容流水线 · 执行官分发** | AI 执行官（AI 学习 / AI 使用 / AI 教育）与美发执行官（发型判断 / 脸型发质 / 门店获客）；4 视角 × 9 平台（X、YouTube、Instagram、小红书、Facebook、TikTok、B站、公众号、视频号）；按平台给角色定位、形态、标题公式、钩子、注意点、字数与标签策略；海外平台输出英文成稿；AI 失败回落离线版 |
+| **自由模板** | 最多 8 个自定义技能模板，内置费曼学习法 / SQ3R / 康奈尔 / 卡片盒 / 逻辑结构大纲 5 个预设；按模板一键整理文档并产出到 `09_自由模板` |
+| **产出资产包** | 一键把文本库、整理数据库、知识架构、知识图谱打成 zip：带 YAML frontmatter 的 Markdown（Obsidian 原生）、按分类合并全文、索引 CSV、层级大纲、交互图谱 HTML + Obsidian canvas + JSON、可选 Word 合集，并附导入 Obsidian / Notion / Google 文档 / 飞书 / 腾讯文档 的步骤说明；不含 API Key |
+| **文件库 / 备份恢复** | 固定 `文件库\` 八个目录，所有导出自动落盘；一键备份整库 zip；恢复前自动再留一份备份 |
+| **设置** | AI 模型（任意 OpenAI 兼容）、转写引擎（内置/手动指定）、下载参数、导出偏好、数据与备份；用户设置持久化到数据目录，升级不丢失 |
+| **AI 新会话** | 左上角智能体对话：说想要的知识 → 检索知识库 → 生成结构/结构图；支持语音输入、拖拽与粘贴文件、导入网页 |
 
----
+### 四、它给用户带来的好处
 
-| 导入的文件都要能被 AI 自动读透：Word/PDF/Excel/PPT/图片/网页/TXT | 上传、拖拽、导入网页后默认走 auto_ai：解析/OCR → AI 摘要、论点、证据、边界、问题与答案、标签、分类 → 挂入知识架构 → 导出结构图 → 写入整理数据库 |
-| 图片里的文字也要能提取、打标、归类 | 图片上传走系统 OCR（documents.py），识别文字后与文本完全同一条 AI 穿透流程 |
-| 文本要能变结构图并导出 PDF/JPG 分享 | 条目详情/知识架构/知识图谱/整理数据库/新会话均可「导出结构图」：思维导图、逻辑图、组织结构图、关系图谱、路径步骤图、时间线、对比图 → PNG/JPG/PDF，落到 助跑AI_数据\文件库\07_结构图\ |
-| 支持教材/学科知识图谱 | 教材类文档整本导入后自动生成学科知识树并归入领域主干，可再导出结构图 |
-| 点开文章框架要能再打开、再延展分支 | 条目详情「延伸拆解」与知识架构抽屉「AI 深入拆解」：在叶节点下继续长出枝/花/果并与其他叶子建立关联 |
-| 风暴里的问题不能只问不答 | AI 穿透与提问·解答都强制给出答案（基于原文证据 + 可执行动作），答案同步保存在整理数据库的问答日志里 |
-| 要有「整理数据库」放 AI 整理、提问、解答的结果 | 侧栏「整理数据库」：按 AI 穿透 / 深入拆解 / 智能体会话筛选，可查看详情、继续提问、导出结构图、删除；支持批量整理未处理文本 |
-| 左上角要有「新会话」 | 左上角「新会话」按钮：智能体对话，直接说想要的知识 → 检索知识库 → 生成结构/结构图；支持语音输入、拖拽与粘贴文件/图片、导入网页 |
-| UI 要更苹果化、更美观 | web/apple.css：玻璃质感侧栏与顶栏、系统字体、药丸导航、重绘按钮/卡片/弹窗/输入框、深色模式适配 |
-| 产出放到 exe 旁边的新文件夹并留记录 | 产出统一写入 助跑AI_数据\文件库\（含 07_结构图、08_整理记录 等），数据库 outputs 表完整登记，界面可追溯 |
+- **把「读过/看过」变成「能用的」**：视频/播客/网页/文档进来，出去的是带分类、标签、导图、逻辑链、平台稿的知识资产。
+- **越用越值钱**：越积越多的条目 + 知识架构 + 知识图谱 + 人物库，会形成一个属于你自己的、能检索、能引用、能套模板输出的思想体系。
+- **零云端依赖、零额外软件**：Python + whisper + ffmpeg + yt-dlp 全部内置；不装环境、不开浏览器、不订阅，断网也能整理。
+- **AI 可选、失败不崩**：不配 Key 也全功能可用；配了 Key 表达更顺；AI 抽风自动回落离线结果。
+- **产出可交付**：资产包直接可被 Obsidian/Notion 打开，平台稿可直接复制发布，备份可整体迁移。
+- **可审计、可二次开发**：Python 源码 + 启动器 + 打包脚本都在仓库里，随时改、随时重打包。
+- **中文场景深度打磨**：去口水、口语叙事重构、中文平台分发规则（小红书/公众号/B站等）、人物识别过滤中文口语误听——这些细节是通用笔记软件不会为你做的。
 
-## 三、界面与模块
+### 五、与同类工具的差异 / 竞争优势
 
-- **总览**：条目数、总字数、分类数、组合次数；快捷入口；最近收录。
-- **文本库**：左「分类树」+ 中「条目列表」+ 右「详情」。详情可：编辑、去口水话、生成导图、思维风暴、加入组合、平台脚本、看版本、删除。
-- **转写工坊**：粘贴视频/音频链接 → 选 MP3 / 360p → 下载并转写，实时进度；完成后可预览、保存入库（入库自动清洗+导图）。
-- **组合工坊**：搜索 / 全选 / 无限累加篇目 → 选风格与平台 → 底部「合并 N 篇为一片」→ 生成整合稿（>4 篇自动分组收束）→ 保存为派生条目 / 复制 / 直接拿去风暴。
-- **思维风暴**：选条目或直接粘贴 → 生成角度卡 + 拓展稿 → 保存为派生条目。
-- **思想整理**（新）：把口语化、跳来跳去的叙事，重排成“主张 → 逻辑链 → 方法 → 支撑 → 边界 → 重写稿”的再表达稿。左边选条目或粘贴原文，右边直接出结构化结果与成稿；可保存为派生条目或拿去风暴。离线规则引擎即可用，配置 AI 后表达更连贯。
-- **结构图**：知识库组织架构图 / 单篇思维导图。
-- **知识架构**（新）：
-  - 「组织架构树」：主干 → 枝 → 细枝 → 叶 → 花 → 果，按领域分组，可折叠；
-  - 「思维逻辑图」：地上是显性结构，地下是隐性根系（主根 / 细根），可跨领域连接；
-  - 每个节点可写正文、加**批注**（来源 / 时间 / 怎么来的全部记入时间线），
-    可**关联**（显性 / 隐性 / 跨领域）、**「从文本库导入」**、**「融合所选」**（2 个及以上节点融合成新知识，并保留血缘）；
-  - 原始素材可先放「待凝练区」，凝练后再入树；
-  - 「领域管理」：改名或合并领域（含同义改名/过泛合并建议），影响面一次说清，改完同步 Obsidian 库；
-  - 「导出大纲」：把 主干/枝/细枝/叶/花/果 整棵树导出为 `组织架构大纲.md`；
-  - 「导出 Obsidian 库」：一键把全部节点镜像成 Obsidian 兼容的 Markdown（带 frontmatter 与 [[双向链接]]）+ JSON Canvas（`文件库\02_知识架构\Obsidian库`），可被 Obsidian 直接打开。
-- **知识图谱**（新）：
-  - 一张会动的关系网：分类 / 来源目录 / 文本条目 / 关键词 / 知识节点自动串起来，力导向布局持续微动；
-  - 滚轮缩放、拖空白平移、拖节点微调；悬停任一节点即高亮它的全部串联，并沿连线跑动光点；
-  - 单击节点弹出抽屉：类型、字数、来源目录、串联清单，可一跳去文本库条目或知识架构节点；搜索框回车直达；
-  - 「全库网络 / 仅知识架构」两种视图；「导出图谱」把交互版写到 `文件库\02_知识架构\知识图谱.html`（双击用浏览器打开即可，不需要程序）；
-  - 同时写入 `知识图谱.canvas`，在 Obsidian 画布里是同一张网。
-- **文件库**（产出与备份）：
-  - 程序旁边固定有一个 `文件库\` 文件夹，纵向分 8 个目录：01_文本导出 / 02_知识架构 / 03_组合工坊 / 04_思维风暴 / 05_平台脚本 / 06_转写文稿 / 07_备份 / 08_导入；
-  - 所有导出成品都自动落到对应目录，页面上可查看、预览、下载、直接在资源管理器打开；
-  - `一键备份整库`：把数据库快照 + Obsidian 库 + 配置打成一个 zip 存进 `07_备份`；
-  - `恢复`：选一份备份即可原地还原（还原前会自动再留一份 `自动备份_恢复前`，不会把自己的库弄丢）；
-  - `08_导入` 是素材入口：把外部文件丢进去，再去「文件工作台」扫描导入。
-- **外观**：右上角 ☀/☾ 切换浅色 / 深色主题，两个主题均为新重写的 Apple 风格界面。
-- **设置**：生成默认值 · 导出偏好（目录/格式/元信息/按分类拆分/同时刷新图谱）· 转写引擎状态（自动识别「内置」或外部，可手动指定路径）· AI 模型（任意 OpenAI 兼容）· 数据与备份。
+> 竞品类别：笔记软件（Notion/飞书/Obsidian/语雀）、本地 Markdown 双链笔记、在线 AI 写作工具、播客转写工具（通义/讯飞等）、知识库 SaaS。
 
----
+| 维度 | 通用笔记/双链笔记 | 在线 AI 写作工具 | 播客/视频转写工具 | 商业知识库 SaaS | **本项目** |
+|---|---|---|---|---|---|
+| 数据留在本地、可离线 | 多为云 | ❌ 云 | 部分云 | ❌ | **✅ 全本地 SQLite + 本地文件** |
+| 视频/音频 → 文字（内置引擎） | 多数要另配/插件 | ❌ | ✅ | 部分 | **✅ 内置 faster-whisper + yt-dlp + ffmpeg** |
+| 中文去口水 / 口语重构 | ❌ | 部分 | ❌ | ❌ | **✅ 去口水、思想整理、逻辑链、重写稿** |
+| 知识长成树/网（可导出） | ✅ 但手动维护 | ❌ | ❌ | 部分 | **✅ 自动生成架构树 + 图谱 + Obsidian 导出 + 续长分支** |
+| 跨条组合/风暴并保留血缘 | 需手动 | 部分 | ❌ | ❌ | **✅ 组合不限篇数、风暴 8 角度、派生条目记录血缘** |
+| 从素材到平台稿（分发规则） | ❌ | 通用文案 | ❌ | ❌ | **✅ 执行官 4 视角 × 9 平台规则，可中英双语** |
+| 资产包可迁移 | 导出受限 | ❌ | ❌ | 厂商锁定 | **✅ Obsidian 原生 Markdown + CSV + 大纲 + 图谱 + Word** |
+| 价格 | 订阅/免费限功能 | 按量/订阅 | 按分钟/会员 | 年费 | **✅ 开源、无配额、无云端费** |
+| 可审计/二次开发 | 部分开源 | ❌ | ❌ | ❌ | **✅ 完整源码 + 启动器 + 打包脚本** |
 
-## 四、AI 能力（可选）
+**我们的三个"杀手级差异"**：
 
-系统**不配置 AI 也能完整使用**（离线规则引擎完成清洗、导图、组合、风暴、平台脚本）。
-配置后效果更好。设置页填写：
+1. **全链路本地闭环**：转写、清洗、组合、风暴、架构、图谱、导出、打包——一个 exe 全部能做完，不依赖任何云服务或第三方订阅。
+2. **一套「方法」而不是一个「输入框」**：内置模板（费曼、SQ3R、康奈尔、卡片盒、逻辑大纲）、8 角度风暴、四视角分发、平台规则——它替用户把方法论固化成了按钮。
+3. **中文本地场景的深度**：中文口语去噪、中文 ASR 误听过滤的人物库、中文平台的分发规则与标题公式，这些不是通用笔记软件会专门为你做的。
 
-- Base URL：如 `https://api.deepseek.com/v1`
-- 模型名：如 `deepseek-chat`
-- API Key：你的密钥
-
-支持 DeepSeek / OpenAI / 通义 / 本地 vLLM / Ollama(OpenAI 兼容) 等。
-
----
-
-## 五、目录结构
+### 六、程序设计与架构
 
 ```
-文本数据库/
-├─ 启动文本数据库.bat / start.ps1 / 停止文本数据库.bat
-├─ app/
-│  ├─ server.py       后端（纯标准库 HTTP 服务 + 路由）
-│  ├─ db.py           SQLite 数据层（entries/版本/分类/关系/结构/任务）
-│  ├─ textlib.py      离线文本引擎（清洗/导图/组合/风暴/平台脚本）
-│  ├─ llm.py          可选 AI 接入（OpenAI 兼容，失败自动降级）
-│  ├─ media.py        yt-dlp + faster-whisper 转写流水线
-│  ├─ transcribe.py   Whisper sidecar
-│  ├─ kn.py           知识架构（组织树 / 逻辑图 / 批注 / 融合 / Obsidian 导出）
-│  ├─ graph.py        知识图谱（节点/连线建模 + 自包含 HTML + JSON Canvas 导出）
-│  ├─ config.json     配置（引擎路径 / AI / 下载参数）
-│  └─ web/            index.html · styles.css · app.js · graph.js（前端）
-├─ 文件库/             ← 所有产出（旁边独立文件夹，可整体搬走/同步网盘）
-│  ├─ 01_文本导出/     单篇/多篇导出（docx、pdf、md、txt、html）
-│  ├─ 02_知识架构/     Obsidian 库、知识图谱.html（交互版）、思维导图
-│  ├─ 03_组合工坊/ 04_思维风暴/ 05_平台脚本/ 06_转写文稿/
-│  ├─ 07_备份/         整库 zip（可在「文件库」页一键恢复）
-│  └─ 08_导入/         待导入素材
-└─ data/
-   ├─ knowledge.sqlite  数据库（你的全部内容）
-   ├─ media/            下载的音频/视频
-   ├─ transcripts/      转写稿
-   └─ logs/             转写日志
+app/
+  server.py       纯标准库 HTTP 服务 + 全部路由（约 9.7 万字节）
+  db.py           SQLite 数据层（entries/版本/分类/关系/结构/任务，FTS 全文索引）
+  textlib.py      离线文本引擎（清洗/导图/组合/风暴/平台脚本）
+  aikb.py         AI 穿透、整理、问答、语言检测/翻译、人物与领域（约 6.9 万字节）
+  llm.py          OpenAI 兼容接入（失败自动降级）
+  media.py / transcribe.py   yt-dlp + faster-whisper 转写流水线
+  kn.py           知识架构（组织树 / 逻辑图 / 批注 / 融合 / Obsidian 导出）
+  graph.py        知识图谱（节点/连线建模 + 自包含 HTML + JSON Canvas 导出）
+  diagram.py      结构图/导图渲染（PNG/JPG/PDF）
+  exporter.py     导出（docx/pdf/md/txt/html）
+  assetpack.py    产出资产包（zip：Markdown + CSV + 大纲 + 图谱 + canvas + Word）
+  attrib.py       属性/来源标注
+  documents.py    文档解析与图片 OCR
+  scanner.py      文件夹扫描导入
+  library.py      文件库
+  mas.py          多 Agent 标准 / 流程编排
+  web/            前端（index.html / styles.css / app.js / graph.js / ai.js / apple.css）
+source/launcher_app.cs   Windows 单文件启动器（C#）
+tools/           打包脚本
+wv2/             WebView2 载入器组件
+docs/            要求文档总集
 ```
 
-**备份**：程序内「文件库 → 一键备份整库」（推荐），或托盘右键 → 一键备份整库。
-备份是自包含 zip；`data\knowledge.sqlite` 单文件也可直接携带。
+**关键设计点**
+
+1. **单文件发行**：C# 启动器内嵌运行时，首次解压到 `%LOCALAPPDATA%\ZhuPaoAI\<版本>\`；托盘、单实例、窗口位置记忆；关闭窗口即结束内置服务。
+2. **WebView2 原生窗口**：不打开外部浏览器；界面与后端通过本机回环 HTTP 通信。
+3. **数据层**：SQLite 单文件 `knowledge.sqlite`（条目、版本、分类、关系、结构、任务、输出、FTS）；索引覆盖任务/分类/来源/关系；`busy_timeout=5000`、`synchronous=NORMAL`。
+4. **版本与血缘**：`entry_versions` 保存每次编辑；派生条目记录来源与生成方式；组合/风暴/平台稿不改原文。
+5. **引擎全部内置**：`engines\python\python.exe`（+faster-whisper 4.x + ctranslate2）、`ffmpeg/ffprobe`、`yt-dlp`、faster-whisper 模型（默认 small）；`app/config.json` 的 `engines` 段可改；健康检查会标出是否「内置」。
+6. **两条生成路径**：`mode=local` 离线规则引擎 / `mode=ai` 大模型；AI 异常或空响应时自动降级。
+7. **导出兼容**：Markdown 带 YAML frontmatter、`[[双向链接]]`、JSON Canvas、Obsidian 直接可开；资产包附导入步骤。
+8. **可追溯输出**：所有产物落到 exe 同级 `助跑AI_数据\文件库\` 的八个目录，`outputs` 表登记，界面可查看/预览/打开。
+9. **性能**：`/api/entries?brief=1` 列表不读正文；统计/分类单条聚合；典型优化（889 篇 / 162MB 数据）：列表 742ms/27.9MB → 75ms/571KB，统计 537ms → 14ms，分类 395ms → 17ms，启动 13s → 1~7s。
+
+### 七、迭代历程
+
+| 版本 | 日期 | 内容 |
+|---|---|---|
+| v1.0 | 2026-12-13 | 初版：文本收录、版本、分类、组合、风暴、平台脚本 |
+| v1.1.x | 2026-12-16 | 图标、基础体验修复 |
+| v1.2.0 | 2026-12-18 | 知识架构领域收敛、导出大纲、新增「思想整理」 |
+| v1.3 | 2026-12-19 | 模块重组（知识架构 / 知识图谱 / 结构图 / 人物库 / 内容流水线） |
+| v1.4 | 2026-12-19 | 单文件发行版，改名「助跑AI 文本知识库」；图标（v1.4.1 起） |
+| v1.5.0 | 2026-12-20 | 自带桌面窗口（WebView2 内嵌，不再依赖外部浏览器） |
+| v1.6.0 | 2026-12-20 | AI 默认穿透每篇文本；整理数据库；左上角新会话；苹果化 UI |
+| v1.7.0 / 1.7.1 | 2026-12-20 | AI 全量扫描自动归类、分类管理 + 拖拽改分类、UI 2.0（毛玻璃/渐变/2.5D） |
+| v1.8.0 | 2026-12-20 | 四栏文本库、递归文件夹扫描导入、去口水化替换原文、音频/视频转文本窗口、沉浸阅读外观自定义、设置持久化、无 CUDA 自动回退 CPU |
+| v1.9.0 | 2026-12-20 | 自由模板（自定义技能，最多 8 个，5 个内置预设）、转换文本库统一分组、四栏优化 |
+| v1.10.0 | 2026-12-20 | 产出资产包（Obsidian Markdown + 合并全文 + CSV + 大纲 + 图谱 + canvas + Word；889 篇全量约 17 秒） |
+| v1.11.0 | 2026-12-20 | 转换文本库统一入口（4 个页签）、创作区「自由模板＋」 |
+| v1.12.0 | 2026-12-21 | 知识架构领域卡片横排、知识图谱左侧索引/同色系/联动、人物库按人名重做、执行官分发（9 平台 × 4 视角） |
+| v1.13.0 | 2026-12-21 | 性能与逻辑优化：列表 brief、统计单聚合、索引、启动加速；修复推理模型 max_tokens 被 reasoning 吃光导致空返回的问题；brainstorm/restructure 支持 entry_ids |
+
+### 八、仓库内容 / 启动 / 打包
+
+- 仓库：`app/`（后端 + 前端 + 数据层）、`source/launcher_app.cs`（Windows 启动器）、`tools/`（打包脚本）、`wv2/`（WebView2 载入器）、`docs/`（要求文档总集）、`CHANGELOG.md`、`打包说明.md`、`README.md`。
+- **该仓库是源码与文档仓库**；打包好的 `助跑AI 文本知识库.exe`（约 3.3 GB）超过 GitHub 单文件 100 MB 限制，未入库。
+- `app/config.json` 的 `llm.api_key` 已清空；运行前请在设置页填写你自己的密钥。
+- 重新打包 exe 见 `打包说明.md`（启动器为 `source/launcher_app.cs`）。
+
+### 九、边界与诚实声明
+
+- 数据默认仅保存在本机；只有在你配置了 AI Key 并触发 AI 功能时，相关文本才发送到所选模型服务。
+- 规则/离线引擎生成的内容与 AI 生成内容都可能出错，正式发布前请人工校对。
+- 视频转写只保留「视频变文本」（只下载 MP3 或 360p），不做整站下载/视频库管理。
+- 首次启动解压约 3 GB，耗时取决于磁盘；界面内嵌引擎依赖系统自带的 Microsoft Edge WebView2 Runtime（Windows 10/11 通常自带）。
+- 人物识别基于规则 + 文本统计，不会完美；涉及隐私的人物信息请自行评估。
 
 ---
 
-## 六、引擎说明（已整包内置）
+## English
 
-- 全部引擎随程序放在 `engines\` 下，不再依赖外部软件：
-  - `engines\python\python.exe`：Python + faster-whisper 4.x + ctranslate2（约 2.2GB）
-  - `engines\bin\ffmpeg.exe` / `ffprobe.exe`：音频抽取/转码/探测
-  - `engines\bin\yt-dlp\yt-dlp.exe`：下载（**必须整目录**，依赖同目录 `_internal`；只取 MP3，或 360p）
-  - `engines\models\`：faster-whisper 模型（默认 small，首次加载约 10~30 秒）
-- 路径全部在 `app/config.json` 的 `engines` 段；`GET /api/health` 与设置页会标出每项是否「内置」。缺失时自动回退探测本机路径。
+### 1. What this is
 
-> 复刻了「下载 → 转写」的能力，**没有**做整站下载/视频库管理——按你的要求只保留“视频变文本”。
+**Zhupao AI Text Knowledge Base** is a Windows desktop application: a local-first, zero-cloud-dependency system for **capturing text → cleaning → combining → brainstorming → platform drafts**.
 
----
+- Custom-drawn desktop UI (a WebView2 native window with title bar, tray and single instance — no black console box, no external browser window);
+- Backend: a pure standard-library Python HTTP server + SQLite; transcription reuses the bundled Python + faster-whisper + ffmpeg + yt-dlp;
+- Shipped as a **single exe** (no install, no external dependencies), extracting its runtime to `%LOCALAPPDATA%\ZhuPaoAI\<version>\` on first launch;
+- All data (database, media, transcripts, logs) stays on your machine and can be backed up or moved as a whole.
 
-## 七、可借鉴的开源项目（GitHub）
+**Audience**: one-person companies, self-media creators, knowledge workers — people who collect podcasts, videos, courses, articles and chat logs every day and want them to become re-usable “idea assets”.
 
-如果以后想把这套系统做得更重、更强，可以站在这些项目上：
+### 2. Theme & philosophy
 
-- **Trilium / TriliumNext**（33k★，树状个人知识库、版本历史、脚本）：<https://github.com/TriliumNext/Trilium>
-- **bkywksj/knowledge-base**（本地优先，Tauri+React+SQLite FTS5+双向链接+知识图谱+AI 问答，技术栈与本系统最接近）：<https://github.com/bkywksj/knowledge-base>
-- **AnythingLLM**（MIT，文档 RAG，可接任意模型）：<https://github.com/Mintplex-Labs/anything-llm>
-- **Khoj**（AGPL，个人知识 AI 助手，可本地模型）：<https://github.com/khoj-ai/khoj>
-- **MrDoc 觅思文档**（Python 私有化文档/知识库，中文友好）：<https://github.com/zmister2016/MrDoc>
+> **“Messy input and messy output usually mean there is no own knowledge structure in between; this app grows that structure for you.”**
 
-本系统已经把这些思路里最贴合你需求的部分（分类树/组织架构图、版本不污染、多篇组合、风暴、转写）
-做成了**开箱即用、纯本地、单文件数据库**的成品，不必再折腾部署。
+Five principles:
 
----
+1. **The original is never polluted** — every entry is an independent master copy; edits create versions (`entry_versions`) with permanent history and rollback; combinations, brainstorms and platform drafts are **new** entries with recorded lineage.
+2. **Works offline; AI is an enhancement, not a dependency** — without any AI key the offline rule engine still cleans, structures, diagrams, combines, brainstorms and produces platform drafts; with AI it is better, and AI failures fall back to local results.
+3. **Traceable** — who said it (people), which entry it came from (source id / link / timestamp), how it changed (timeline/annotations/versions), where output is (file library / outputs table).
+4. **Knowledge should grow into a system** — knowledge architecture (trunk → branch → twig → leaf → flower → fruit), knowledge graph, domain management and Obsidian-compatible export: your knowledge is a tree and a network, not isolated notes.
+5. **From idea to distribution** — the pipeline's “executive distribution” rewrites one piece of material into publish-ready platform drafts across 4 perspectives × 9 (up to 16) platforms (de-filler, change of voice, platform-specific expression).
 
-## 八、使用建议（配合你的产出目标）
+### 3. Core features
 
-1. **收录**：把网上大牛的经典观点、金句、长文，按来源粘贴入库，打上作者/平台/标签。
-2. **整理**：进去点「去口水话」→「生成导图」，先拆结构再重构。
-3. **组合**：选 2~4 篇同主题的，组合工坊生成「我的口吻」整合稿。
-4. **风暴**：对单篇做风暴，补足原作者没讲透的地方。
-5. **分发**：详情页「平台脚本」一键出 小红书/抖音/B站/YouTube/推特 版本。
-6. **沉淀**：所有派生稿都单独成条并记录血缘，母本永不污染。
+| Module | What it does |
+|---|---|
+| **Text library** | Four-pane layout: folder / category / article / preview; paste to create; recursive folder scan import with “to organise” tag; automatic date stamps; version history & rollback |
+| **Conversion library** | Audio → text (local file or link), video → text, image OCR → text, web video download (yt-dlp; MP3 only or 360p) and transcribe; legacy routes kept |
+| **AI penetration** | Optional automatic pass over every text: parse/OCR → summary, claims, evidence, boundaries, Q&A, tags, category → knowledge architecture → diagram → organisation database; Word/PDF/Excel/PPT/image/web/TXT |
+| **De-filler / dedupe** | One-click removal of filler words (呃, 啊, 那个, 就是说…) and repeated tone, sentence/paragraph dedupe, whitespace normalisation; batch-clean everything; replace original and record completion time |
+| **Thinking refactor** | Re-orders colloquial, jumpy narratives into “claim → problem→cause→method→evidence→boundary logic chain → methods → supporting material → boundaries & cost → original words → rewritten article”; saves as a derived entry |
+| **Brainstorm** | Pick an entry or paste text → 8 deep-dive angles + points to thicken + boundary counter-examples + expansion in your own voice; questions must be answered from source evidence |
+| **Combination workshop** | Select 2+ entries (up to 200) → merge & polish; >4 entries are grouped into drafts and then converged into one |
+| **Knowledge architecture** | Trunk→branch→twig→leaf→flower→fruit tree; “logical thinking diagram” (explicit structure + hidden roots); annotations, relations (explicit/implicit/cross-domain), import from library, merge selected (lineage kept), pending-refinement zone; domain management (rename/merge/synonyms/over-generic flags); Markdown outline export |
+| **Knowledge graph** | Categories/sources/entries/keywords/knowledge nodes linked automatically; force layout; zoom, drag, hover highlight, search; left index column; exports interactive HTML and Obsidian `.canvas` |
+| **Diagrams** | Per-entry mind maps, org chart, seven diagram types exported to PNG/JPG/PDF |
+| **People library** | Aggregated by person: how many articles, mentions, categories, characters; all related articles and every context occurrence; filters model names, organisations and ASR noise |
+| **Content pipeline · executive distribution** | AI executive (AI learning / AI usage / AI education) and hair-salon executive (hair judgement / face & hair type / store acquisition); 4 perspectives × 9 platforms (X, YouTube, Instagram, Xiaohongshu, Facebook, TikTok, Bilibili, WeChat Official Accounts, Video Accounts); per-platform role, format, title formula, hook, cautions, length and tag strategy; English drafts for overseas platforms; offline fallback |
+| **Free templates** | Up to 8 custom skill templates with 5 built-ins (Feynman, SQ3R, Cornell, Zettelkasten, logical outline); one-click organise into `09_自由模板` |
+| **Output asset pack** | One-click zip of library, organisation database, knowledge architecture and graph: Markdown with YAML frontmatter (Obsidian-native), merged full texts by category, index CSV, hierarchical outline, interactive graph HTML + Obsidian canvas + JSON, optional Word collection, and an import guide for Obsidian / Notion / Google Docs / Feishu / Tencent Docs. No API keys |
+| **File library / backup** | Fixed `文件库\` with eight folders; all exports land there automatically; one-click whole-library zip backup; auto pre-restore backup |
+| **Settings** | AI model (any OpenAI-compatible), transcription engine (bundled/custom), download params, export preferences, data & backup; persisted to the data directory across upgrades |
+| **AI new session** | Top-left agent chat: describe the knowledge you want → search the library → generate structure/diagram; voice input, drag-drop, paste, web import |
 
----
+### 4. Benefits for users
 
-## 九、v1.3 更新（2026-12-19）：模块重组
+- **Turns “read / watched” into “usable”** — video, podcasts, web pages and documents go in; categorised, tagged, diagrammed, logic-chained and platform-drafted knowledge assets come out.
+- **Compounds over time** — entries + architecture + graph + people library become a personal, searchable, quotable, template-driven thinking system.
+- **Zero cloud dependency, zero extra software** — Python, whisper, ffmpeg and yt-dlp are bundled; no environment setup, no browser, no subscription; works offline.
+- **AI optional, never fatal** — every feature works without a key; with one the prose is smoother; AI hiccups fall back to the offline engine.
+- **Deliverable outputs** — asset packs open directly in Obsidian/Notion; platform drafts can be copied and published; backups move as a whole.
+- **Auditable, forkable** — Python source, launcher and packaging scripts are all in the repo; change it and rebuild.
+- **Deeply tuned for Chinese** — de-filler, colloquial narrative restructuring, Chinese platform distribution rules (Xiaohongshu / WeChat / Bilibili…), Chinese ASR-noise filtering in people detection. Details general note apps will not build for you.
 
-左侧改为四组，只留「能产生内容」和「能管内容」的入口：
+### 5. Why it is different / competitive advantages
 
-- **工作台**：总览（紧凑版）/ 文本库（条目 + 产出两个子页）/ 文件工作台（单文件读写）/ 沉浸阅读
-- **知识**：知识架构 / 知识图谱 / 结构图 / 人物库
-- **创作**：内容流水线 / 思维整理风暴 / 领域管理
-- **系统**：设置
+> Competitor categories: general note apps (Notion / Feishu / Obsidian / Yuque), local Markdown bi-link notes, online AI writing tools, podcast/video transcription services, SaaS knowledge bases.
 
-具体变化：
+| Dimension | General notes / bi-link | Online AI writing | Transcription tools | SaaS knowledge base | **This project** |
+|---|---|---|---|---|---|
+| Data local & offline | mostly cloud | ❌ cloud | partly cloud | ❌ | **✅ local SQLite + local files** |
+| Video/audio → text with bundled engine | needs add-ons | ❌ | ✅ | partly | **✅ built-in faster-whisper + yt-dlp + ffmpeg** |
+| Chinese de-filler / colloquial restructuring | ❌ | partly | ❌ | ❌ | **✅ de-filler, thinking refactor, logic chain, rewrite** |
+| Knowledge grows into tree/network, exportable | ✅ manual | ❌ | ❌ | partly | **✅ auto architecture tree + graph + Obsidian export + continue branches** |
+| Cross-entry combination/brainstorm with lineage | manual | partly | ❌ | ❌ | **✅ unlimited combine, 8-angle brainstorm, derived entries with lineage** |
+| From material to platform drafts (distribution rules) | ❌ | generic copy | ❌ | ❌ | **✅ executive 4 perspectives × 9 platform rules, bilingual** |
+| Migratable asset pack | limited export | ❌ | ❌ | vendor lock-in | **✅ Obsidian-native Markdown + CSV + outline + graph + Word** |
+| Price | subscription / limited free | per-use / subscription | per-minute / membership | annual | **✅ open source, no quota, no cloud fees** |
+| Auditable / forkable | partly open | ❌ | ❌ | ❌ | **✅ full source + launcher + packaging scripts** |
 
-1. **文本库与文件库合并**：`文本库` 页内「条目」「产出与文件库」两个页签；原「文件库」的文件夹穿透扫描移到 `设置 → 文件夹扫描导入`。
-2. **单击即读**：在 `文本库`、`结构图` 里单击任一条目/叶子，直接进入沉浸阅读；双击仍在右侧看详情；右键出菜单（沉浸阅读 / 加到内容流水线 / 加到思维整理风暴 / 复制到文件工作台 / 用这篇去转写 / 平台脚本）。
-3. **内容流水线**（原「内容流水线」+「组合工坊」合并）三个页签：
-   - 单文件整理：选文本或粘贴原文 → 整理/凝练/风暴解读 → 按领域模板出成稿；
-   - 多文件组合：多选 2~N 篇 → 自动分组各自成稿再收束；
-   - 领域流水线：选领域（AI自媒体 / AI教育 / 美发 / 通用）→ 按该领域结构出稿。
-   成稿可直接「保存到文件库（05_平台脚本）」。
-4. **思维整理风暴**（原「思维风暴」+「思想整理」合并）：`思维风暴`（一个观点扩出 8 个方向 + 可补知识点 + 成稿）与 `思想整理`（主张 → 逻辑链 → 方法 → 证据 → 边界 → 重写稿）两个页签；支持多文件合并再处理。
-5. **领域管理**：列出每个领域的文章数，标出「过泛」领域并给改名/合并建议（改完同步知识架构与 Obsidian 库）；底部「重新扫描全部文件，按领域归入知识架构」可一次把全部文章按领域建树。
-6. **知识架构右键联动**：节点上 `Ctrl/Shift+单击` 多选，右键即可「加到内容流水线 / 加到思维整理风暴」；右侧抽屉新增「沉浸阅读 / 加入流水线 / 加入风暴」按钮。
-7. **总览紧凑化**：五个数字卡片 + 快捷入口 + 分类分布 + 最近收录（双击进阅读、右键更多）。
-8. **离线引擎提速**：文本清洗与关键词抽取加缓存，`/api/kn/autobuild` 全量（889 篇）预览从数分钟降到约 25 秒；同一批正文的重复调用直接命中缓存。
-9. 领域名/分节/主张取句全面过滤字幕噪声（`源文件:`、`.mp4` 等文件行、口水虚词），成稿不再出现「方法、这么、第一」这类虚词标题。
+**Three killer differences**
 
-### 11.5 图标（v1.4.1 起）
+1. **An end-to-end local loop** — transcription, cleaning, combination, brainstorm, architecture, graph, export and packaging: one exe does it all, with no cloud service or third-party subscription.
+2. **A methodology, not just an input box** — built-in templates (Feynman, SQ3R, Cornell, Zettelkasten, logical outline), 8-angle brainstorm, four-perspective distribution and platform rules: methodology turned into buttons.
+3. **Depth in Chinese local scenarios** — Chinese filler-word removal, people detection filtering Chinese ASR noise, Chinese platform distribution rules and title formulas — not what general note apps build for you.
 
-- 标志已按原图裁到满幅重新出图：任务栏、桌面快捷方式、窗口左上角、exe 文件图标一致，
-  均为放大后的 X 标志（`app.ico` 含 16/20/24/32/40/48/64/96/128/256 十档）。
-- 浏览器标签页图标：`favicon.ico`（多尺寸，含 256）与 `logo.png` 同源；
-  样式表里的引用带了 `?v=1.4.1`，浏览器会把旧图标缓存当新文件重新拉取。
-  若打开的还是旧标签，按一次 `Ctrl+F5` 或关掉标签重开即可。
-- 桌面已生成快捷方式 `助跑AI 文本知识库.lnk`，图标随 exe 内置，移动 exe 后重建快捷方式即可。
+### 6. Architecture & design
 
----
-
-## 十、更新记录
-
-- **v1.4.1（2026-12-19）** 标志放大重出（任务栏/桌面/浏览器全同步）；favicon 多尺寸 + 缓存版本号；桌面快捷方式。
-- **v1.4.0（2026-12-19）** 改名为「助跑AI 文本知识库」；单文件 exe 发行（内置引擎+初始库）；数据文件夹随 exe 自动生成；新 logo 图标。
-- **v1.3.0（2026-12-19）** 模块重组（见上）；流水线/风暴/领域管理/知识架构右键联动；离线提速与取句清洗。
-- **v1.2.0（2026-12-18）** 引擎整包内置；思维风暴真产出；组合无限篇；组织架构自动识别；设置页统一；logo 与图标。
-- **v1.1.0** 知识图谱、文件库、整库备份与恢复。
-
----
-
-## 十一、v1.4 单文件发行版（助跑AI 文本知识库）
-
-### 11.1 只有一个文件
-
-发行物就是一个 exe：**`助跑AI 文本知识库.exe`**（约 3.1 GB）。不需要 Python、ffmpeg、
-yt-dlp、模型文件，也不需要任何同目录 dll 或文件夹，双击即用。
-
-- 图标：exe 自带新标志（多尺寸 ico，任务栏/托盘/资源管理器一致）。
-- 首次启动：自动把内置运行环境释放到 `%LOCALAPPDATA%\ZhuPaoAI\1.4.0\`
-  （约 3 GB，一次性，弹窗显示进度；之后每次启动只做校验，秒开）。
-- 数据文件夹：**exe 所在目录** 自动新建 `助跑AI_数据\`，里面：
-  - `data\knowledge.sqlite`：全部条目/版本/关系/知识架构；
-  - `data\` 下的 `media`、`logs`、`vault` 等子目录按需生成；
-  - `文件库\`：01_文本导出 … 08_导入 八类产出与备份。
-  随包附带初始知识库（891 篇 / 856 万字），首次运行时若数据文件夹为空会自动放入；
-  已有数据则绝不覆盖。
-- 卸载：删 exe + `助跑AI_数据` 文件夹即可；想彻底清空再加删 `%LOCALAPPDATA%\ZhuPaoAI`。
-
-### 11.2 改名
-
-产品名统一为 **助跑AI 文本知识库**：窗口标题、侧栏品牌、托盘提示、
-导出的备份文件名、`/api/health` 返回的 app 字段全部使用新名，旧名已移除。
-
-### 11.3 启动器行为
-
-| 行为 | 说明 |
-| --- | --- |
-| 单实例 | 重复双击只打开已有界面，不会起第二个服务 |
-| 端口 | 固定 `127.0.0.1:8765`；若已被占用且健康检查通过，直接复用 |
-| 托盘菜单 | 打开界面 / 打开数据文件夹 / 打开文件库 / 退出 |
-| 退出 | 托盘「退出」会同时结束内置服务进程 |
-| 失败提示 | 释放失败或服务 90 秒未就绪，会弹窗并保留日志 |
-
-### 11.4 重新打包（维护用）
-
-```bat
-:: 1) 更新 app\ 或 engines\ 后，重建载荷（约 3.2 GB，zip64 存储模式）
-python tools\zip_payload.py
-
-:: 2) 编译启动器（.NET Framework 4.x 自带 csc；WebView2 SDK 三个 dll 在 wv2\）
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /codepage:65001 ^
-  /target:winexe /win32icon:app.ico ^
-  /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
-  /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
-  /r:wv2\Microsoft.Web.WebView2.Core.dll ^
-  /r:wv2\Microsoft.Web.WebView2.WinForms.dll ^
-  /out:build\stub.exe source\launcher_app.cs
-
-:: 3) 把载荷追加到 exe 尾部并写入 16 字节尾标记
-python tools\assemble.py
+```
+app/
+  server.py       stdlib-only HTTP server + all routes (~97 KB)
+  db.py           SQLite data layer (entries/versions/categories/relations/structures/tasks, FTS)
+  textlib.py      offline text engine (clean / diagram / combine / brainstorm / platform drafts)
+  aikb.py         AI penetration, organisation, Q&A, language detect/translate, people & domains (~69 KB)
+  llm.py          OpenAI-compatible client (automatic fallback)
+  media.py / transcribe.py   yt-dlp + faster-whisper pipeline
+  kn.py           knowledge architecture (tree / logic diagram / notes / merge / Obsidian export)
+  graph.py        knowledge graph (nodes/edges model + self-contained HTML + JSON Canvas export)
+  diagram.py      diagram rendering (PNG/JPG/PDF)
+  exporter.py     export (docx/pdf/md/txt/html)
+  assetpack.py    output asset pack (zip: Markdown + CSV + outline + graph + canvas + Word)
+  attrib.py       attribution/source labels
+  documents.py    document parsing and image OCR
+  scanner.py      folder scan import
+  library.py      file library
+  mas.py          multi-agent standard / orchestration
+  web/            front-end (index.html / styles.css / app.js / graph.js / ai.js / apple.css)
+source/launcher_app.cs   Windows single-file launcher (C#)
+tools/           packaging scripts
+wv2/             WebView2 loader components
+docs/            consolidated requirement docs
 ```
 
-完整路径与目录约定见 `打包说明.md`。v1.4.1 的旧启动器 `source\launcher_one.cs` 仍保留作参考（外部浏览器版）。
+**Key design points**
 
-尾部结构：`[stub.exe][payload.zip][int64 起始偏移][8 字节 "ZPAIZIP1"]`，
-所以 exe 本身仍是合法 PE，多出的字节由启动器自己读取。
+1. **Single-file distribution** — the C# launcher carries the runtime and extracts it to `%LOCALAPPDATA%\ZhuPaoAI\<version>\` on first run; tray, single instance, window position memory; closing the window ends the backend service.
+2. **WebView2 native window** — no external browser; UI and backend talk over local loopback HTTP.
+3. **Data layer** — single SQLite file `knowledge.sqlite` (entries, versions, categories, relations, structures, tasks, outputs, FTS); covering indexes for task/category/source/relations; `busy_timeout=5000`, `synchronous=NORMAL`.
+4. **Versions and lineage** — `entry_versions` stores every edit; derived entries record source and generation method; combinations/brainstorms/platform drafts never modify originals.
+5. **All engines bundled** — `engines\python\python.exe` (+faster-whisper 4.x + ctranslate2), `ffmpeg/ffprobe`, `yt-dlp`, faster-whisper model (default small); editable under `engines` in `app/config.json`; health check reports whether each is “bundled”.
+6. **Two generation paths** — `mode=local` (offline rules) and `mode=ai` (LLM); automatic downgrade on AI error or empty response.
+7. **Export compatibility** — Markdown with YAML frontmatter, `[[wiki links]]`, JSON Canvas; opens directly in Obsidian; asset pack includes import instructions.
+8. **Traceable output** — every product lands in the eight folders under `助跑AI_数据\文件库\` next to the exe and is registered in the `outputs` table; the UI can view/preview/open it.
+9. **Performance** — `/api/entries?brief=1` avoids reading bodies in lists; single-aggregate stats/category queries; with 889 entries / 162 MB: list 742 ms / 27.9 MB → 75 ms / 571 KB, stats 537 ms → 14 ms, categories 395 ms → 17 ms, start-up 13 s → 1–7 s.
 
-### 11.5 v1.5.0 · 自带窗口桌面版（2026-12-20）
+### 7. Iteration history
 
-- 界面不再借助外部浏览器，而是内嵌在程序自己的原生窗口里：WinForms + WebView2 内核，
-  标准标题栏（图标 / 标题 / 最小化 / 最大化 / 关闭），无地址栏，窗口位置与大小记忆在 `助跑AI_数据\window.txt`。
-- 启动器换为 `source\launcher_app.cs`：WebView2 SDK（Core/WinForms）与原生 `WebView2Loader.dll`
-  以 `wv2\` 目录打进载荷，首次启动释放，运行时按需从 `%LOCALAPPDATA%\ZhuPaoAI\1.13.0\wv2\` 加载。
-- 页面数据（localStorage 等）落在 `助跑AI_数据\webview2\`，与旧版浏览器资料分离；
-  页内新窗口链接：站内跳转在当前窗口打开，站外链接交给系统默认浏览器。
-- 关闭主窗口即退出程序并结束内置服务；托盘「打开主界面」可随时唤回。
+| Version | Date | What changed |
+|---|---|---|
+| v1.0 | 2026-12-13 | First version: capture, versions, categories, combination, brainstorm, platform drafts |
+| v1.1.x | 2026-12-16 | Icon, basic UX fixes |
+| v1.2.0 | 2026-12-18 | Knowledge architecture domain merging, outline export, “thinking refactor” |
+| v1.3 | 2026-12-19 | Module reorganisation (architecture / graph / diagrams / people / pipeline) |
+| v1.4 | 2026-12-19 | Single-file distribution, renamed “助跑AI 文本知识库”; icon from v1.4.1 |
+| v1.5.0 | 2026-12-20 | Own desktop window (embedded WebView2, no external browser) |
+| v1.6.0 | 2026-12-20 | AI penetration default for every text; organisation database; new session; Apple-style UI |
+| v1.7.0 / 1.7.1 | 2026-12-20 | AI full scan auto-categorisation, category management + drag-move, UI 2.0 (glass, gradients, 2.5D) |
+| v1.8.0 | 2026-12-20 | Four-pane library, recursive folder scan import, de-filler replace original, audio/video→text windows, reading appearance customisation, persisted settings, CPU fallback without CUDA |
+| v1.9.0 | 2026-12-20 | Free templates (custom skills, max 8, 5 built-in presets), unified conversion group, four-pane polish |
+| v1.10.0 | 2026-12-20 | Output asset pack (Obsidian Markdown + merged texts + CSV + outline + graph + canvas + Word; 889 entries in ~17 s) |
+| v1.11.0 | 2026-12-20 | Unified conversion entry (4 tabs), “free template +” shortcut |
+| v1.12.0 | 2026-12-21 | Horizontal domain cards, graph left index/colour consistency/linkage, people library rebuilt by person, executive distribution (9 platforms × 4 perspectives) |
+| v1.13.0 | 2026-12-21 | Performance and logic: brief lists, single-aggregate stats, indexes, faster start-up; fix reasoning models consuming max_tokens (empty response); brainstorm/restructure support `entry_ids` |
 
-### 11.6 v1.6.0 · AI 穿透 + 整理数据库 + 新会话 + 苹果化界面（2026-12-20）
+### 8. Repository contents / running / packaging
 
-- **AI 穿透**（`app/aikb.py`）：文本/文档/网页/图片 OCR 入库后默认自动调用 API 模型，产出摘要、论点、证据、边界、问题与答案、标签、分类，挂入知识架构（主干/枝/细枝/叶/花/果），导出结构图，写入整理数据库；未配置 API 时自动降级为离线引擎并在界面标注。
-- **结构图导出**：思维导图 / 逻辑图 / 组织结构图 / 关系图谱 / 路径步骤图 / 时间线 / 对比图 → PNG / JPG / PDF，写入 `助跑AI_数据\文件库\07_结构图\`，登记到 outputs 与整理数据库。
-- **整理数据库**：侧栏新视图，集中查看 AI 穿透 / 深入拆解 / 智能体会话的产出，可继续提问、导出结构图、删除；支持批量整理。
-- **新会话**：左上角按钮打开智能体对话，输入需求 → 检索知识库 → 生成结构/结构图；支持语音输入、拖拽/粘贴文件与图片、导入网页；历史本地保存。
-- **延伸拆解**：条目详情「延伸拆解」、知识架构「AI 深入拆解」，在叶节点下继续长出枝/花/果并建立关联；问题必须给出答案。
-- **界面**：新增 `web/apple.css`，玻璃侧栏/顶栏、系统字体、药丸导航、新卡片与按钮、拖拽导入层、深色模式适配。
-- 新增 API：`POST /api/ai/penetrate`（`deep`）、`/api/ai/penetrate/batch`、`/api/ai/ask`、`/api/organize/update`、`/api/diagram/export`、`/api/agent/chat`；上传/网页接口支持 `auto_ai`。
-- 版本号 1.6.0（config.json / library.py / 启动器 / 缓存目录）。
+- Repository: `app/` (backend + front-end + data layer), `source/launcher_app.cs` (Windows launcher), `tools/` (packaging scripts), `wv2/` (WebView2 loader), `docs/` (consolidated requirement docs), `CHANGELOG.md`, `打包说明.md`, `README.md`.
+- **This is a source & docs repository.** The packaged `助跑AI 文本知识库.exe` (~3.3 GB) exceeds GitHub's 100 MB file limit and is not included.
+- `llm.api_key` in `app/config.json` has been cleared; enter your own key in Settings before enabling AI features.
+- Rebuild instructions are in `打包说明.md` (launcher: `source/launcher_app.cs`).
 
-### 11.7 v1.8.0 · 四栏文本库 + 文件夹扫描 + 去口水化替换 + 转文本窗口 + 阅读外观（2026-12-20）
+### 9. Boundaries & honest notes
 
-- **文本库四栏**：从左到右「文件夹 / 分类 / 文章列表 / 预览」。文件夹列可 `+` 添加任意本机文件夹，递归扫描所有子文件夹与可识别文件（TXT/MD/SRT/VTT/HTML/PDF/DOCX/XLSX/PPTX/图片等），以可展开的目录树显示；支持整夹重扫、目录全选/单选、导入所选、全部导入未分类。导入后统一进入「未分类」并自动打上「待整理」标签，分类列顶部显示待整理条数。后端新增 `GET/POST/DELETE /api/folders` 与 `POST /api/folders/import`，SQLite 新增 `watch_folders` / `watch_files` 表；文件新增书签 `starred` 字段。
-- **去口水化并替换原文**：条目详情点「去口水化」→ 弹出确认框，显示将删除的时间轴、语气词等 → 点「确定 · 替换为去口水化版本」后调用 `/api/clean`（mode=detalk）并 `PUT /api/entries/:id` 把正文替换为干净版（保留标题、列表、段落结构）。
-- **音频 / 视频转文本窗口**：总览新增「音频转文本」「视频转文本」卡片；转写页支持音频/视频两种类型、拖拽或选择本地文件上传（base64→`/api/transcribe`）、粘贴链接、标题与语言设置。内置 faster-whisper 在无 CUDA/cublas 的机器上自动回退 CPU（`transcribe.py` 重试 + `media.py` 将 auto 视为 cpu）。
-- **沉浸阅读外观**：阅读页支持白天 / 夜读 / 纸感 / 雾青 / 自定义主题，字体（系统/宋体/黑体/仿宋）与字号 A-/A+，自定义弹窗可调背景色、文字色、行高、宽度；改动自动保存。新会话中可用自然语言（如「把阅读背景改成米黄，文字颜色黑色，字号调大一点」）由 AI 解析成阅读外观动作立即生效。
-- **设置持久化**：用户设置改存 `助跑AI_数据\data\config.json`（与 exe 同级的数据目录），`app\config.json` 仅作默认值深合并，程序升级解压新缓存目录不再重置 API/引擎/阅读等设置。
-- **AI 全量扫描**：从「未分类」视图触发时默认勾选「仅处理未分类」。
-- 版本号 1.8.0（exe / 启动器 / config / 页面 / 接口）。
-
-### 11.8 v1.9.0 · 自由模板 + 转换文本库分组 + 文本库四栏优化（2026-12-20）
-
-- **自由模板**：侧栏底部「自由模板」卡（在状态卡右侧并排）＋新建（最多 8 个）；内置 5 个预设（费曼学习法 / SQ3R / 康奈尔 / 卡片盒 / 逻辑结构大纲），可选择任意文本一键套用模板整理并保存到整理库与 `文件库\09_自由模板`；接口 `GET/POST /api/skills`、`DELETE /api/skills/:id`、`POST /api/skills/:id/apply`。
-- **转换文本库**：侧栏新增分组「转换文本库」（音频转文本 / 视频转文本 / 图片转文本 / 网页下载视频），总览页对应入口收敛到该分组；页面内可切换 4 种类型。
-- **文本库四栏**：文件夹 / 分类 / 文章列表 / 预览 四列并排显示（`.lib4`），修复切页后待整理列表与 AI 全量扫描渲染、切换视图后的回调错误。
-- 版本号 1.9.0。
-
-### 11.9 v1.10.0 · 产出资产包（2026-12-20）
-
-- **入口**：侧栏最下方「产出资产包」按钮（版本号上方），弹窗可选择导出范围（全部 / 仅未分类 / 按分类多选）与 7 类内容开关。
-- **包内容**（`app/assetpack.py`，`POST /api/assetpack`）：
-  - `文本库/<分类>/<编号>_<标题>.md`：每篇一个 Markdown，YAML frontmatter 含标题、分类、标签、来源、链接、作者、平台、字数、时间；
-  - `整理数据库/`：AI 穿透 / 整理 / 问答成果（摘要、结构、论点、问题与解答、正文）；没有整理记录时自动省略；
-  - `合并全文/分类_<分类>.md`：按分类合并的大文件，便于 Google 文档 / 飞书 / 腾讯文档 / Notion 一次导入；
-  - `索引.csv`（UTF-8 BOM，Excel 直接打开）：标题、分类、标签、来源、字数、摘要、文本库路径、原链接；
-  - `知识架构/知识架构.md`：主干 / 枝 / 细枝 / 叶 / 花 / 果 层级大纲 + 关联关系；
-  - `知识图谱/知识图谱.html`（浏览器直接打开的交互图谱）、`知识图谱.canvas`（Obsidian 原生画布）、`知识图谱.json`（原始节点与连线）；
-  - `Word版/文本库合集.docx`（可选，纯 OOXML 轻量写入，889 篇约 1 秒，Word / WPS / 飞书 / 腾讯文档 / Google 文档均可打开）；
-  - `00_开始使用.md`：各软件导入步骤与包说明；`manifest.json`：条目索引、文件列表、统计。
-- **输出位置**：exe 同级 `助跑AI_产出\资产包\助跑AI资产包_<时间戳>.zip`（启动器新增 `ZP_OUT_DIR`，`aikb.out_dir()` 兼容数据目录推导）；生成结果登记到 outputs。
-- **安全**：资产包只含文本与整理成果的副本，不含 API 密钥、转写配置、日志、备份，可直接分享。
-- 实测：889 篇（未分类）全量含 Word 合集 17 秒 / 38 MB；不含 Word 30 秒（旧 python-docx 路径已替换）→ 修正后约 16 秒 / 36 MB；zip 无重复条目、manifest 计数一致、docx 可被 python-docx 正常打开、Canvas 463 节点 / 792 连线有效。
-- 版本号 1.10.0（exe / 启动器 / config / library / 页面）。
+- Data stays local by default; only when you configure an AI key and trigger an AI feature is the relevant text sent to the chosen model service.
+- Rule/offline and AI outputs can be wrong — review before publishing.
+- Video handling only covers “video → text” (download MP3 or 360p), not whole-site downloading or video library management.
+- First launch extracts about 3 GB (time depends on disk); the embedded window relies on the system Microsoft Edge WebView2 Runtime (normally present on Windows 10/11).
+- People detection uses rules + text statistics and is not perfect; assess privacy implications yourself.
