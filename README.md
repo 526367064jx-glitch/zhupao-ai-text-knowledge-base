@@ -150,7 +150,14 @@ docs/            要求文档总集
 ### 八、仓库内容 / 启动 / 打包
 
 - 仓库：`app/`（后端 + 前端 + 数据层）、`source/launcher_app.cs`（Windows 启动器）、`tools/`（打包脚本）、`wv2/`（WebView2 载入器）、`docs/`（要求文档总集）、`CHANGELOG.md`、`打包说明.md`、`README.md`。
-- **该仓库是源码与文档仓库**；打包好的 `助跑AI 文本知识库.exe`（约 3.3 GB）超过 GitHub 单文件 100 MB 限制，未入库。
+- **该仓库的 Git 树是源码与文档**；打包好的 `助跑AI 文本知识库.exe`（约 3.3 GB）以 **Release 分卷**形式提供，可直接从 GitHub 下载。
+- **完整程序在 Release `v1.13.0`**：`zhupao-ai-text-knowledge-base-1.13.0.7z.001` … `.007`（7 卷共 3.14 GB，每卷 500 MB）+ `SHA256SUMS-textkb.txt`。还原：
+
+```powershell
+# 7 个分卷与 SHA256SUMS-textkb.txt 放同一目录，改名会解不开
+7z x zhupao-ai-text-knowledge-base-1.13.0.7z.001   # 只解第一卷，7-Zip 自动串卷
+# 得到 助跑AI 文本知识库.exe（3.3 GB），双击启动
+```
 - `app/config.json` 的 `llm.api_key` 已清空；运行前请在设置页填写你自己的密钥。
 - 重新打包 exe 见 `打包说明.md`（启动器为 `source/launcher_app.cs`）。
 
@@ -304,7 +311,14 @@ docs/            consolidated requirement docs
 ### 8. Repository contents / running / packaging
 
 - Repository: `app/` (backend + front-end + data layer), `source/launcher_app.cs` (Windows launcher), `tools/` (packaging scripts), `wv2/` (WebView2 loader), `docs/` (consolidated requirement docs), `CHANGELOG.md`, `打包说明.md`, `README.md`.
-- **This is a source & docs repository.** The packaged `助跑AI 文本知识库.exe` (~3.3 GB) exceeds GitHub's 100 MB file limit and is not included.
+- **The Git tree of this repository is source & docs.** The packaged `助跑AI 文本知识库.exe` (~3.3 GB) ships as **split Release assets** and downloads straight from GitHub.
+- **The full program lives in Release `v1.13.0`**: `zhupao-ai-text-knowledge-base-1.13.0.7z.001` … `.007` (7 volumes, 3.14 GB total, 500 MB each) plus `SHA256SUMS-textkb.txt`. Restore:
+
+```powershell
+# Keep the 7 volumes and SHA256SUMS-textkb.txt in one folder; renaming breaks extraction
+7z x zhupao-ai-text-knowledge-base-1.13.0.7z.001   # extract the first volume only; 7-Zip chains the rest
+# yields 助跑AI 文本知识库.exe (3.3 GB); double-click to start
+```
 - `llm.api_key` in `app/config.json` has been cleared; enter your own key in Settings before enabling AI features.
 - Rebuild instructions are in `打包说明.md` (launcher: `source/launcher_app.cs`).
 
