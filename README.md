@@ -239,9 +239,42 @@ C#/WebView2 启动器 (source/launcher_app.cs)
 
 ---
 
+## 下载与安装
+
+完整程序在 [Releases · v1.32.0](https://github.com/526367064jx-glitch/zhupao-ai-text-knowledge-base/releases/tag/v1.32.0) 提供。
+
+程序单文件 3.14 GiB，超过 GitHub 单资产 2 GiB 上限，因此按 **1.5 GiB** 切成 3 卷发布：
+
+| 资产 | 大小 |
+|---|---|
+| zhupao-ai-text-kb-v1.32.0.exe.part01 | 1,610,612,736 B (1.5 GiB) |
+| zhupao-ai-text-kb-v1.32.0.exe.part02 | 1,610,612,736 B (1.5 GiB) |
+| zhupao-ai-text-kb-v1.32.0.exe.part03 | 149,322,567 B (142 MiB) |
+
+三卷下载到同一目录后拼合（Windows PowerShell，无需第三方工具）：
+
+```powershell
+$out = "助跑AI 文本知识库.exe"
+$fs  = [System.IO.File]::Create((Join-Path $PWD $out))
+foreach ($p in Get-ChildItem -Filter "*.exe.part*" | Sort-Object Name) {
+  $in = [System.IO.File]::OpenRead($p.FullName)
+  $in.CopyTo($fs)
+  $in.Close()
+}
+$fs.Close()
+(Get-FileHash $out -Algorithm SHA256).Hash   # 应为 226E207A…00BC5
+```
+
+拼合结果应为 **3,370,548,039 字节**，SHA256 `226E207AFB15A48996415A759A4EE5BE816B6530D8C4632ACA41B10CBBA00BC5`。
+分卷与拼合的完整说明见 Release 内的 `MERGE-GUIDE_v1.32.0.md`。
+
+> 本仓库只含源码与文档，不含运行时（包含 Python、ffmpeg、yt-dlp、faster-whisper 模型、node 等约 3 GB），运行时已打包在上面那个 exe 里。
+
+---
+
 ## 快速开始
 
-1. 运行 助跑AI 文本知识库.exe（Windows 10/11，自带 WebView2 运行时，无需安装 Python）
+1. 下载并拼合 Release 分卷，得到 助跑AI 文本知识库.exe，双击运行（Windows 10/11，自解压后自带 WebView2 与内置运行时，无需安装 Python）
 2. 左侧「文本库」→ 拖文件 / 导入网页 / 加文件夹扫描
 3. 看中一篇 → 「AI 穿透」（或全选「批量穿透」）→ 内容变成结构化知识点
 4. 左侧「知识树 / 知识轮盘」→ 看领域、主题、知识点三层网络
