@@ -1,0 +1,43 @@
+# 运行时数据（不入库）
+助跑AI_数据/
+助跑AI_产出/
+data/
+logs/
+*.log
+window.txt
+webview2/
+
+# 运行环境 / 引擎（3 GB 级，随 exe 分发）
+运行环境/
+engines/
+qmd-cache/
+qmd-config/
+
+# 构建产物（exe / payload 巨大）
+build/
+*.zip
+*.exe
+*.dll.bak
+stub*.exe
+
+# 第三方参考仓库（体积大，非本项目代码）
+reference/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# 调试脚本与本地日志
+_*.log
+_*.out
+_*.err
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

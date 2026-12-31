@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>助跑AI 知识轮盘</title>
+  <meta name="theme-color" content="#f8f6f0" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png?v=2" />
+  <link rel="shortcut icon" href="./favicon.ico?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2" />
+  <link rel="manifest" href="./site.webmanifest?v=2" />
+<link rel="stylesheet" href="./src/site.min.css?v=13" />
+  <link rel="stylesheet" href="./src/responsive.css?v=3" />
+  <script defer src="./src/site-v18.min.js?v=2"></script>
+  <style>
+/* 本地内嵌：Inter / JetBrains Mono / Newsreader（latin, latin-ext） */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-300-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-300-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-500-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-600-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./src/fonts/Inter-normal-600-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./src/fonts/JetBrainsMono-normal-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./src/fonts/JetBrainsMono-normal-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./src/fonts/JetBrainsMono-normal-500-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./src/fonts/JetBrainsMono-normal-500-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./src/fonts/Newsreader-italic-400-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./src/fonts/Newsreader-italic-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url(./src/fonts/Newsreader-normal-400600-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url(./src/fonts/Newsreader-normal-400600-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==== 助跑AI 知识轮盘 · 1:1 复刻之上的最小定制 ====
+   原则：原作的字体、颜色、卡片、侧栏宽度(424px)、过渡动画、HUD 一律不动；
+   只改两处用户要求的方向性差异 + 内容适配。 */
+
+/* 内容适配：本库数据只有 Skills 维度，隐藏 Tools 页签与赞助位 */
+#lensTabs .tab[data-lens="tools"] { display: none; }
+.tools-cat-bar { display: none !important; }
+#btnSponsorFoot { display: none !important; }
+
+/* 布局（用户要求）：点开领域/主题后，轮盘 canvas 收窄到左侧，原版 424px 侧栏从右滑出。
+   轮盘由原作自带 ResizeObserver 重新居中到左侧区域，尺寸缩放跟随原作绘制逻辑。
+   过渡时长/曲线与原作 .sidebar 的 .28s cubic-bezier(.22,1,.36,1) 完全一致。 */
+#stage { transition: width .28s cubic-bezier(.22,1,.36,1); }
+body.orbit-open #stage { width: calc(100vw - 424px); }
+
+/* 知识点详情：在侧栏内向下钻取（复用原作 .sb-title/.sb-meta/.sb-desc/.sb-sec/.res-card，
+   不新开窗口、不弹出独立层）。仅补充正文/引文/标签的排版。 */
+.kt-detail .sb-title { padding-right: 4px; }
+.kt-detail .sb-back { margin-bottom: 14px; }
+.kt-text { font-size: 13px; line-height: 1.7; color: var(--mid); white-space: pre-wrap; margin-bottom: 12px; }
+.kt-quote { font-size: 12.5px; line-height: 1.7; color: var(--mid); border-left: 2px solid var(--line); padding: 3px 0 3px 11px; margin: 6px 0 12px; white-space: pre-wrap; }
+.kt-src-card { cursor: default; }
+.kt-src-card .res-title { white-space: normal; line-height: 1.4; }
+.kt-src-meta { font: 400 11.5px/1.5 var(--sans); color: var(--dim); margin: 3px 0 0; }
+.kt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.kt-tag { font: 500 11px/1 var(--sans); padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.kt-meta-line { font-size: 12px; color: var(--dim); margin-bottom: 12px; }
+
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <!-- Architectural corner crosshairs -->
+  <div class="cross c-tl">+</div>
+  <div class="cross c-tr">+</div>
+  <div class="cross c-bl">+</div>
+  <div class="cross c-br">+</div>
+
+  <!-- Top Left: Lens Tabs / Breadcrumb -->
+  <div class="hud-top-left">
+    <div class="tabs" id="lensTabs">
+      <button class="tab active" data-lens="skills">知识轮盘</button>
+      <button class="tab" data-lens="tools">工具</button>
+    </div>
+    <nav class="crumb" id="crumb" aria-label="Breadcrumb"></nav>
+  </div>
+
+  <!-- Top Right: Actions -->
+  <div class="hud-top-right">
+    <button class="btn hidden" id="btnBack">返回 <kbd>[Esc]</kbd></button>
+    <button class="btn" id="btnFind">搜索 <kbd>[F]</kbd></button>
+  </div>
+
+  <!-- Bottom Left: Compact Intro & My Socials -->
+  <div class="hud-bl" id="hudBl">
+    <h1>Every AI skill for 2027, mapped to free resources.</h1>
+    <p>Click any discipline on the wheel, mark what you know, and explore verified free lessons and projects.</p>
+    <div class="socials">
+      <span class="s-label">My social:</span>
+      <a href="https://github.com/unicodef1wn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.07 11.07 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a href="https://x.com/unicodef1wn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        X
+      </a>
+      <a href="https://t.me/unicodeunicode" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="#229ED9"><path d="M12 0C5.37 0 0 5.37 0 12s5.37 12 12 12 12-5.37 12-12S18.63 0 12 0zm5.56 8.16-1.88 8.86c-.14.63-.51.78-1.03.49l-2.85-2.1-1.38 1.32c-.15.15-.28.28-.57.28l.2-2.9 5.29-4.78c.23-.2-.05-.32-.36-.12l-6.54 4.12-2.82-.88c-.61-.19-.62-.61.13-.9l11.02-4.25c.51-.19.96.12.79.86z"/></svg>
+        Telegram (RU)
+      </a>
+      <button id="btnSponsorFoot" class="s-sponsor">Sponsor</button>
+    </div>
+  </div>
+
+  <!-- Bottom Right: Live Stats -->
+  <div class="hud-br" id="hudBr">
+    <div class="stats">
+      <div class="stat-item"><div class="stat-l">disciplines</div><div class="stat-v" id="stDiscs">17</div></div>
+      <div class="stat-item"><div class="stat-l">skills</div><div class="stat-v" id="stSkills">76</div></div>
+      <div class="stat-item"><div class="stat-l">resources</div><div class="stat-v" id="stResources">33,480</div></div>
+      <div class="stat-item"><div class="stat-l">learned</div><div class="stat-v" id="stLearned">0</div></div>
+      <div class="stat-item"><div class="stat-l">tuition saved</div><div class="stat-v" id="stSaved">$3,671,641</div></div>
+    </div>
+  </div>
+
+  <!-- Slide-out Right Sidebar (Level 2 & Level 3) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-scroll" id="sbScroll"></div>
+    <div class="sb-footer" id="sbFooter"></div>
+  </aside>
+
+  <!-- Floating Category Pill Bar (Tools Lens) -->
+  <div class="tools-cat-bar" id="toolsCatBar" aria-label="Tool Categories"></div>
+
+  <!-- Floating Tooltip -->
+  <div class="tooltip" id="tooltip"></div>
+
+  <!-- Modal 1: Find [F] -->
+  <div class="modal-backdrop" id="modalFind">
+    <div class="modal">
+      <div class="modal-head">
+        <input class="search-input" id="searchInput" type="text" placeholder="搜索知识点 / 主题 / 领域…" />
+        <button class="btn" data-close-modal>Esc</button>
+      </div>
+      <div class="modal-body">
+        <div class="search-chips">
+          <button class="chip" data-chip="叙事写作">叙事写作</button>
+          <button class="chip" data-chip="内容创作">内容创作</button>
+          <button class="chip" data-chip="AI应用">AI应用</button>
+          <button class="chip" data-chip="认知方法">认知方法</button>
+          <button class="chip" data-chip="商业思维">商业思维</button>
+        </div>
+        <div class="search-results" id="searchResults"></div>
+      </div>
+      <div class="modal-foot">
+        <span>直接跳转到任一领域、主题或知识点</span>
+        <span>按 <kbd>Esc</kbd> 关闭</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Sponsor Placement (Clean Borderless 3-Tier Cards + Minimal Inspector) -->
+  <div class="modal-backdrop" id="modalSponsor">
+    <div class="modal pricing-modal" id="sponsorModalBox">
+      <div class="modal-body" id="sponsorModalBody"></div>
+    </div>
+  </div>
+
+  
+  <script>
+(function () {
+  // ============================================================
+  // 助跑AI 知识轮盘 · 1:1 复刻上的内容适配层
+  // 不改原作任何交互/动画逻辑，只做：文案替换 + 轮盘左停时同步 body 类 + 侧栏内知识点详情
+  // ============================================================
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+
+  // ---- 1. 文案替换（原作英文文案 → 本库中文） ----
+  try {
+    var h1 = document.querySelector('#hudBl h1');
+    if (h1) h1.textContent = '助跑AI · 全部知识，映射成一张轮盘。';
+    var pp = document.querySelector('#hudBl p');
+    if (pp) pp.textContent = '点开任一领域，逐层展开主题与知识面；选中后圆盘居左、知识面板居右，点知识点看具体内容与跨文档脉络。';
+    var soc = document.querySelector('#hudBl .socials');
+    if (soc) {
+      soc.querySelectorAll('a,.s-label').forEach(function (el) { el.style.display = 'none'; });
+      var tag = document.createElement('span');
+      tag.className = 's-label';
+      tag.style.cssText = 'font-size:12px;letter-spacing:.06em;color:#9a9186';
+      tag.textContent = '知识来源：助跑AI 文本数据库';
+      soc.appendChild(tag);
+    }
+    var labels = ['领域', '主题', '知识点', '已掌握', '原文篇数'];
+    document.querySelectorAll('#hudBr .stat-item .stat-l').forEach(function (el, i) { if (labels[i]) el.textContent = labels[i]; });
+    var si = document.getElementById('searchInput');
+    if (si) si.setAttribute('placeholder', '搜索知识点 / 主题 / 领域…');
+    // 原作右下角除「已掌握」外都是固定数字；第 5 项（原 tuition saved）改为库内已拆解原文篇数
+    var savedEl = document.getElementById('stSaved');
+    if (savedEl) {
+      fetch('/api/kt/tree').then(function (r) { return r.json(); }).then(function (d) {
+        var n = d && d.stats && d.stats.docs_done;
+        if (n == null) return;
+        var v = Number(n).toLocaleString('en-US');
+        var pin = function () { if (savedEl.textContent !== v) savedEl.textContent = v; };
+        new MutationObserver(pin).observe(savedEl, { childList: true, characterData: true, subtree: true });
+        pin();
+      }).catch(function () {});
+    }
+  } catch (e) {}
+
+  // ---- 2. 同步侧栏开关到 body.orbit-open（供 CSS 把 canvas 收窄到左侧；兼容旧内核） ----
+  try {
+    var _sb = document.getElementById('sidebar');
+    if (_sb) {
+      var _sync = function () { document.body.classList.toggle('orbit-open', _sb.classList.contains('open')); };
+      new MutationObserver(_sync).observe(_sb, { attributes: true, attributeFilter: ['class'] });
+      _sync();
+    }
+  } catch (e) {}
+
+  // ---- 3. 知识点详情：在侧栏内向下钻取（原作 sidebar 位置/宽度/样式） ----
+  try {
+    var sb = document.getElementById('sidebar');
+    var sbScroll = document.getElementById('sbScroll');
+    var sbFooter = document.getElementById('sbFooter');
+    if (!sb || !sbScroll) return;
+
+    var kt = document.createElement('div');
+    kt.className = 'sb-scroll kt-detail';
+    kt.id = 'ktScroll';
+    kt.style.display = 'none';
+    sb.appendChild(kt);
+
+    var currentPid = null;
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function fmt(n) { try { return Number(n).toLocaleString('en-US'); } catch (e) { return String(n); } }
+
+    function hideDetail() {
+      if (!currentPid && kt.style.display === 'none') return;
+      currentPid = null;
+      kt.style.display = 'none';
+      sbScroll.style.display = '';
+      if (sbFooter) sbFooter.style.display = '';
+    }
+    function showDetail() {
+      sbScroll.style.display = 'none';
+      if (sbFooter) sbFooter.style.display = 'none';
+      kt.style.display = 'block';
+    }
+
+    function open(pid) {
+      currentPid = String(pid);
+      showDetail();
+      kt.scrollTop = 0;
+      kt.innerHTML = '<div class="sb-desc" style="padding:12px 2px;">加载中…</div>';
+      fetch('/api/kt/points/' + pid).then(function (r) { return r.json(); }).then(function (p) {
+        if (currentPid !== String(pid)) return;
+        if (!p || p.error) { kt.innerHTML = '<button class="sb-back" id="ktBack">← 返回主题</button><div class="sb-desc">未找到该知识点</div>'; bindBack(); return; }
+        var html = '<button class="sb-back" id="ktBack">← 返回主题</button>';
+        html += '<div class="sb-title">' + esc(p.title || ('知识点 #' + pid)) + '</div>';
+        html += '<div class="sb-meta"><strong>' + esc(p.domain || '未分类') + '</strong>' + (p.topic ? ' · ' + esc(p.topic) : '') + '</div>';
+        html += '<div class="kt-meta-line">重要度 ' + esc(p.importance == null ? '—' : p.importance) + ' · 来源 ' + esc(p.source_count || 0) + ' 篇</div>';
+        if (p.thesis) html += '<div class="sb-desc">' + esc(p.thesis) + '</div>';
+        if (p.tags && p.tags.length) html += '<div class="kt-tags">' + p.tags.map(function (t) { return '<span class="kt-tag">' + esc(t) + '</span>'; }).join('') + '</div>';
+        if (p.body) html += '<div class="sb-sec">知识点</div><div class="kt-text">' + esc(p.body) + '</div>';
+        if (p.sources && p.sources.length) {
+          html += '<div class="sb-sec">文章范围 / 出处</div>';
+          p.sources.forEach(function (s) {
+            html += '<div class="res-card kt-src-card"><div class="res-body"><div class="res-head"><div class="res-title wrap">' + esc(s.title || ('文章 #' + s.entry_id)) + '</div>' + (s.category_name ? '<span class="res-badge">' + esc(s.category_name) + '</span>' : '') + '</div>';
+            html += '<div class="kt-src-meta">' + (s.word_count ? fmt(s.word_count) + ' 字' : '') + (s.entry_id ? ' · 文章 #' + esc(s.entry_id) : '') + '</div></div></div>';
+            if (s.quote) html += '<div class="kt-quote">' + esc(s.quote) + '</div>';
+          });
+        }
+        if (p.topic_synthesis) html += '<div class="sb-sec">主题脉络</div><div class="kt-text">' + esc(p.topic_synthesis) + '</div>';
+        // 关联知识：跨文档关联（related）→ 同一篇文章拆出的其它知识点（doc_knowledge）→ 同主题其它知识点（siblings）
+        var seenRel = {}; seenRel[String(p.id)] = 1;
+        function relCard(r, badge) {
+          var dom = r.domain || p.domain || '', top = r.topic || p.topic || '';
+          return '<a class="res-card kt-rel" href="#kt-' + esc(r.id) + '" data-pid="' + esc(r.id) + '"><div class="res-body"><div class="res-head"><div class="res-title wrap">' + esc(r.title) + '</div>' + (badge ? '<span class="res-badge">' + esc(badge) + '</span>' : '') + '</div><div class="res-desc">' + esc(dom) + (top ? ' · ' + esc(top) : '') + '</div></div></a>';
+        }
+        if (p.related && p.related.length) {
+          html += '<div class="sb-sec">相关知识 · 跨文档</div>';
+          p.related.slice(0, 10).forEach(function (r) { if (seenRel[String(r.id)]) return; seenRel[String(r.id)] = 1; html += relCard(r, r.relation || '关联'); });
+        }
+        var dkList = (p.doc_knowledge || []).filter(function (r) { return r && r.id != null && !seenRel[String(r.id)]; });
+        if (dkList.length) {
+          html += '<div class="sb-sec">同一篇文章里的其它知识点</div>';
+          dkList.slice(0, 10).forEach(function (r) { seenRel[String(r.id)] = 1; html += relCard(r, '同源'); });
+        }
+        var sibList = (p.siblings || []).filter(function (r) { return r && r.id != null && !seenRel[String(r.id)]; });
+        if (sibList.length) {
+          html += '<div class="sb-sec">同一主题下的其它知识点</div>';
+          sibList.slice(0, 8).forEach(function (r) { seenRel[String(r.id)] = 1; html += relCard(r, r.importance >= 5 ? '重点' : '同主题'); });
+        }
+        if (p.questions && p.questions.length) {
+          html += '<div class="sb-sec">可继续追问</div>';
+          p.questions.forEach(function (q) { html += '<div class="kt-quote">' + esc(q) + '</div>'; });
+        }
+        kt.innerHTML = html;
+        bindBack();
+        kt.querySelectorAll('a[data-pid]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(a.getAttribute('data-pid')); }); });
+        kt.scrollTop = 0;
+      }).catch(function () { if (currentPid === String(pid)) kt.innerHTML = '<button class="sb-back" id="ktBack">← 返回主题</button><div class="sb-desc">加载失败</div>'; bindBack(); });
+    }
+    function bindBack() {
+      var b = document.getElementById('ktBack');
+      if (b) b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); hideDetail(); });
+    }
+
+    // 捕获阶段拦截：点知识点卡片 → 在侧栏里下钻（不跳转、不开新窗口）
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href^="#kt-"]') : null;
+      if (!a) return;
+      var pid = (a.getAttribute('href') || '').replace('#kt-', '');
+      if (!pid) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      open(pid);
+    }, true);
+
+    // 原作自身重绘了侧栏（例如点了别的扇区/主题）→ 自动退出详情视图
+    new MutationObserver(function () {
+      if (currentPid) hideDetail();
+    }).observe(sbScroll, { childList: true });
+
+    // 筛选 pill 的 data-filter 值仍是内核用的 "All"/"Top"，只改显示文字
+    function localizePills() {
+      sb.querySelectorAll('button.pill[data-filter]').forEach(function (b) {
+        var f = b.getAttribute('data-filter');
+        var want = f === 'All' ? '全部' : (f === 'Top' ? '精华' : null);
+        if (want && b.textContent !== want) b.textContent = want;
+      });
+    }
+    new MutationObserver(localizePills).observe(sbScroll, { childList: true, subtree: true });
+
+    // Esc 在原作里是“返回上一级”；详情打开时先关闭详情
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.key === 'Esc') && currentPid) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        hideDetail();
+      }
+    }, true);
+
+    // 点击轮盘空白区/其它扇区 → 退出详情
+    var st = document.getElementById('stage');
+    if (st) st.addEventListener('pointerdown', function () { if (currentPid) hideDetail(); }, true);
+
+    window.__ktOpen = open;
+    window.__ktClose = hideDetail;
+  } catch (e) {}
+
+  // ---- 4. 内核适配：本库知识点来源标签/图标 + 点画布节点也在侧栏内打开 ----
+  ready(function () {
+    try {
+      var AST = window.AST;
+      if (AST && typeof AST.getSourceInfo === 'function' && !AST.__ktPatched) {
+        AST.__ktPatched = true;
+        var origInfo = AST.getSourceInfo;
+        AST.getSourceInfo = function (url) {
+          if (typeof url === 'string' && url.indexOf('#kt-') === 0) {
+            return { domain: 'zhupao', label: '助跑AI', color: '#a51c30', favicon: '', svgIcon: { bg: 'rgba(165,28,48,.10)', fg: '#a51c30', svg: '<svg viewBox="0 0 12 12" width="11" height="11"><path d="M6 1.2 10.6 4v4L6 10.8 1.4 8V4L6 1.2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="6" cy="6" r="1.5" fill="currentColor"/></svg>' } };
+          }
+          return origInfo.apply(this, arguments);
+        };
+      }
+      if (!window.__ktOpenPatched) {
+        window.__ktOpenPatched = true;
+        var _open = window.open;
+        window.open = function (url) {
+          if (typeof url === 'string' && url.indexOf('#kt-') === 0) { if (window.__ktOpen) window.__ktOpen(url.slice(4)); return null; }
+          return _open.apply(window, arguments);
+        };
+      }
+    } catch (e) {}
+  });
+})();
+
+  </script>
+</body>
+</html>

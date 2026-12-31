@@ -1,0 +1,27 @@
+/* ==== 助跑AI 知识轮盘 · 1:1 复刻之上的最小定制 ====
+   原则：原作的字体、颜色、卡片、侧栏宽度(424px)、过渡动画、HUD 一律不动；
+   只改两处用户要求的方向性差异 + 内容适配。 */
+
+/* 内容适配：本库数据只有 Skills 维度，隐藏 Tools 页签与赞助位 */
+#lensTabs .tab[data-lens="tools"] { display: none; }
+.tools-cat-bar { display: none !important; }
+#btnSponsorFoot { display: none !important; }
+
+/* 布局（用户要求）：点开领域/主题后，轮盘 canvas 收窄到左侧，原版 424px 侧栏从右滑出。
+   轮盘由原作自带 ResizeObserver 重新居中到左侧区域，尺寸缩放跟随原作绘制逻辑。
+   过渡时长/曲线与原作 .sidebar 的 .28s cubic-bezier(.22,1,.36,1) 完全一致。 */
+#stage { transition: width .28s cubic-bezier(.22,1,.36,1); }
+body.orbit-open #stage { width: calc(100vw - 424px); }
+
+/* 知识点详情：在侧栏内向下钻取（复用原作 .sb-title/.sb-meta/.sb-desc/.sb-sec/.res-card，
+   不新开窗口、不弹出独立层）。仅补充正文/引文/标签的排版。 */
+.kt-detail .sb-title { padding-right: 4px; }
+.kt-detail .sb-back { margin-bottom: 14px; }
+.kt-text { font-size: 13px; line-height: 1.7; color: var(--mid); white-space: pre-wrap; margin-bottom: 12px; }
+.kt-quote { font-size: 12.5px; line-height: 1.7; color: var(--mid); border-left: 2px solid var(--line); padding: 3px 0 3px 11px; margin: 6px 0 12px; white-space: pre-wrap; }
+.kt-src-card { cursor: default; }
+.kt-src-card .res-title { white-space: normal; line-height: 1.4; }
+.kt-src-meta { font: 400 11.5px/1.5 var(--sans); color: var(--dim); margin: 3px 0 0; }
+.kt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.kt-tag { font: 500 11px/1 var(--sans); padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.kt-meta-line { font-size: 12px; color: var(--dim); margin-bottom: 12px; }

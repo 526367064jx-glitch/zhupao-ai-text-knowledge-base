@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -6,11 +6,24 @@
 <title>助跑AI 文本知识库</title>
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/apple.css">
+<link rel="stylesheet" href="/chat.css">
+<link rel="stylesheet" href="/dedup.css">
 <link rel="icon" href="/favicon.ico?v=1.7.1" sizes="any">
   <link rel="icon" type="image/png" sizes="256x256" href="/logo.png?v=1.7.1">
 <link rel="apple-touch-icon" href="/logo-96.png?v=1.7.1">
 </head>
 <body>
+<div id="aiDock">
+  <div class="aid-ico">✦</div>
+  <span class="aid-tag">知识库智能体</span>
+  <input id="aidInput" type="text" autocomplete="off" placeholder="问我任何问题，我会在本地知识库里检索并回答；也可说「把这条想法记下来：……」直接挂到知识树…">
+  <button id="aidSend" class="aid-btn" type="button">发送</button>
+  <button id="aidToggle" class="aid-icon-btn" type="button" title="展开 / 收起会话">⌄</button>
+</div>
+<div id="aidPanel" hidden>
+  <div class="aid-msgs" id="aidMsgs"></div>
+  <div class="aid-quick" id="aidQuick"></div>
+</div>
 <svg width="0" height="0" style="position:absolute">
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
@@ -68,20 +81,26 @@
       <a class="nav-item" data-view="dashboard"><svg><use href="#i-grid"/></svg><span>总览</span></a>
       <a class="nav-item" data-view="library"><svg><use href="#i-book"/></svg><span>文本库</span></a>
       <a class="nav-item" data-view="convert"><svg><use href="#i-flow"/></svg><span>转换文本库</span></a>
+      <a class="nav-item" data-view="ingest" title="粘贴 X 帖子 / 网页 / 视频链接，直接入库并挂上知识树"><svg><use href="#i-link"/></svg><span>网址采集</span></a>
       <a class="nav-item" data-view="organize"><svg><use href="#i-box"/></svg><span>整理数据库</span></a>
       <a class="nav-item" data-view="files"><svg><use href="#i-folder"/></svg><span>文件工作台</span></a>
       <a class="nav-item" data-view="reader"><svg><use href="#i-reader"/></svg><span>沉浸阅读</span></a>
       <div class="nav-label">知识</div>
+      <a class="nav-item" data-view="orbit" title="知识轮盘：领域→主题→知识点，选中后圆盘居左、知识面居右，点开看内容与脉络"><svg><use href="#i-root"/></svg><span>知识轮盘</span></a>
+      <a class="nav-item" data-view="knowtree"><svg><use href="#i-tree"/></svg><span>知识论坛</span></a>
+      <a class="nav-item" data-view="dedup" title="查重去重：就在本页扫描、对比、处理重复知识点，不跳转页面"><svg><use href="#i-box"/></svg><span>查重去重</span></a>
       <a class="nav-item" data-view="knowledge"><svg><use href="#i-network"/></svg><span>知识架构</span></a>
       <a class="nav-item" data-view="graph"><svg><use href="#i-root"/></svg><span>知识图谱</span></a>
       <a class="nav-item" data-view="structure"><svg><use href="#i-tree"/></svg><span>结构图</span></a>
       <a class="nav-item" data-view="speakers"><svg><use href="#i-user"/></svg><span>人物库</span></a>
       <div class="nav-label">创作</div>
+      <a class="nav-item" href="/split.html" target="_blank" title="把一段混杂长文本自动拆成多个知识流并入库"><svg><use href="#i-flow"/></svg><span>一键拆解</span></a>
       <a class="nav-item" data-view="pipeline"><svg><use href="#i-flow"/></svg><span>内容流水线</span></a>
       <a class="nav-item" data-view="studio"><svg><use href="#i-bolt"/></svg><span>思维整理风暴</span></a>
       <a class="nav-item" data-view="domains"><svg><use href="#i-grid"/></svg><span>领域管理</span></a>
       <a class="nav-item nav-add-skill" id="navSkillAdd" title="新建自由模板（自定义技能）"><svg><use href="#i-plus"/></svg><span>自由模板</span><span class="nav-plus">＋</span></a>
       <div class="nav-label">系统</div>
+      <a class="nav-item" data-view="caps" title="MarkItDown / QMD / Defuddle / Knap / JSON Canvas / Obsidian Bases / 知识镜像 的全部能力，点开就能调用"><svg><use href="#i-bolt"/></svg><span>能力中心</span></a>
       <a class="nav-item" data-view="settings"><svg><use href="#i-gear"/></svg><span>设置</span></a>
     </nav>
     <div class="side-foot">
@@ -161,6 +180,8 @@
 <div class="toast-wrap" id="toastWrap"></div>
 <script src="/graph.js"></script>
 <script src="/ai.js"></script>
+<script src="/dedup.js"></script>
 <script src="/app.js"></script>
+<script src="/chat.js"></script>
 </body>
 </html>

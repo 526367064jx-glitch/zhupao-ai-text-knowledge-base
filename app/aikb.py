@@ -68,8 +68,21 @@ def ensure(conn):
     conn.commit()
 
 
+_OUT_OVERRIDE = None
+
+
+def set_out_dir(path):
+    """运行期覆盖产出根目录：设置页可改，留空则回到软件目录下的「助跑AI_产出」。"""
+    global _OUT_OVERRIDE
+    _OUT_OVERRIDE = (path or "").strip() or None
+    if _OUT_OVERRIDE:
+        os.makedirs(_OUT_OVERRIDE, exist_ok=True)
+
+
 def out_dir():
-    if os.environ.get("ZP_OUT_DIR"):
+    if _OUT_OVERRIDE:
+        d = _OUT_OVERRIDE
+    elif os.environ.get("ZP_OUT_DIR"):
         d = os.environ["ZP_OUT_DIR"]
     elif os.environ.get("ZP_DATA_DIR"):
         # exe 运行时：ZP_DATA_DIR = <exe目录>\助跑AI_数据\data，产出放在 exe 同级
@@ -587,9 +600,7 @@ def penetrate(conn, entry_id, use_ai=True, event="penetrate", extra_prompt=""):
                 "answer": str(q.get("answer") or "").strip(),
                 "action": str(q.get("action") or "")[:300],
             })
-    questions = [q for q in questions if q["q"]][:8]
-    if q and not questions:
-        questions = []
+    questions = [x for x in questions if x["q"]][:8]
     if mode == "ai" and questions:
         questions = _answer_missing(cfg, entry, questions)
     elif mode == "ai" and not questions:
@@ -1207,7 +1218,7 @@ def delete_output(conn, oid):
     conn.execute("DELETE FROM outputs WHERE id=?", (oid,))
     conn.commit()
     try:
-        if p and os.path.isfile(p) and os.path.abspath(p).lower().startswith(os.path.abspath(out_dir()).lower()):
+        if p and os.path.isfile(p) and os.path.abspath(p).lower().startswith(os.path.abspath(out_dir()).lower() + os.sep):
             os.remove(p)
     except Exception:
         pass

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一键拆解 · 助跑AI 文本知识库</title>
+<style>
+  :root{--bg:#0e1116;--panel:#161b22;--panel2:#1c2230;--line:#2a3242;--text:#e6edf3;--muted:#8b949e;--accent:#3b82f6;--accent2:#22c55e;--danger:#ef4444;--warn:#f59e0b;--radius:12px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 20px 80px}
+  header.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+  header.top h1{font-size:19px;margin:0}
+  header.top .sub{color:var(--muted);font-size:12.5px}
+  .spacer{flex:1}
+  .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer;font-size:13px;transition:.15s}
+  .btn:hover{background:#232c3d}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .row label{color:var(--muted);font-size:13px}
+  input[type=text]{flex:1;min-width:220px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px}
+  textarea{width:100%;min-height:280px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;font:13.5px/1.7 inherit;resize:vertical}
+  .foot{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .foot .tip{color:var(--muted);font-size:12.5px}
+  .stat{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .stat b{color:var(--text)}
+  .stat .hot{color:var(--accent2);font-weight:700}
+  .block{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:12px;overflow:hidden}
+  .bhead{display:flex;align-items:center;gap:10px;padding:11px 16px;background:linear-gradient(180deg,#1a2130,#161b22);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .badge{background:rgba(59,130,246,.15);color:#7fb0ff;border:1px solid rgba(59,130,246,.35);border-radius:20px;padding:2px 11px;font-size:12px;font-weight:600}
+  .badge.g{background:rgba(34,197,94,.14);color:#5ee08a;border-color:rgba(34,197,94,.35)}
+  .bhead .sum{color:var(--muted);font-size:12.5px;flex:1;min-width:200px}
+  .pt{padding:10px 16px;border-top:1px solid rgba(42,50,66,.6);display:flex;gap:10px}
+  .pt:first-of-type{border-top:none}
+  .pt .n{color:var(--muted);font-size:12px;min-width:26px;padding-top:2px}
+  .pt .t{font-weight:600;font-size:13.5px}
+  .pt .th{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .pt .id{color:#6b7686;font-size:11.5px;margin-top:4px}
+  .empty{text-align:center;color:var(--muted);padding:48px 20px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1f2937;border:1px solid var(--line);color:var(--text);padding:10px 20px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+  .toast.show{opacity:1;bottom:36px}
+  .ok{color:var(--accent2)}
+  .err{color:var(--danger)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>🧩 一键拆解</h1>
+      <div class="sub">把一段混着多方面、互不相关内容的文本，自动拆成不同知识流，分别归入对应领域·主题并写入知识树。</div>
+    </div>
+    <div class="spacer"></div>
+    <a class="btn" href="/" target="_self">← 返回知识库</a>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <label>来源标题（可选）</label>
+      <input type="text" id="title" placeholder="例如：某场直播的完整文字稿 / 一堆笔记">
+    </div>
+    <textarea id="text" placeholder="把很长、可能包含多个无关话题的文本直接粘贴到这里，然后点「一键拆解」。&#10;例：前半段讲做短视频选题、中间突然讲炒股心态、后半段又讲孩子教育——会自动分成三个知识流。"></textarea>
+    <div class="foot">
+      <button class="btn primary" id="btnSplit">一键拆解</button>
+      <label style="display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px"><input type="checkbox" id="useAi" checked> AI 语义拆解（关闭则按段落粗略拆）</label>
+      <span class="tip" id="tip">超长文本会自动分段处理；写库前自动去重，不会重复上树。</span>
+    </div>
+  </div>
+
+  <div class="stat" id="stat"></div>
+  <div id="list"><div class="empty">粘贴文本后点「一键拆解」，这里会显示拆出的知识流。</div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const listEl = $('#list'), statEl = $('#stat');
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(m,ok){const t=$('#toast');t.textContent=m;t.style.borderColor=ok?'var(--accent2)':'var(--danger)';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
+
+async function split(){
+  const text = $('#text').value.trim();
+  if(!text){ toast('请先粘贴文本', false); return; }
+  const title = $('#title').value.trim();
+  const useAi = $('#useAi').checked;
+  $('#btnSplit').disabled = true;
+  listEl.innerHTML = '<div class="empty">拆解中…（长文本会分段并逐段语义拆解，可能需要十几秒到一分钟，请稍候）</div>';
+  statEl.innerHTML = '<span>处理中…</span>';
+  try{
+    const r = await fetch('/api/ai/split', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text, title, use_ai: useAi})});
+    const d = await r.json();
+    if(!d.ok){ throw new Error(d.error||'拆解失败'); }
+    render(d);
+  }catch(e){
+    listEl.innerHTML = '<div class="empty err">拆解失败：'+esc(e.message)+'</div>';
+    statEl.innerHTML = '<span class="err">拆解失败</span>';
+  }finally{ $('#btnSplit').disabled = false; }
+}
+
+function render(d){
+  statEl.innerHTML = '原文本 <b>'+d.text_len+'</b> 字 · 分成 <b class="hot">'+d.blocks.length+'</b> 个知识流 · 新增知识点 <b class="hot">'+d.total_points+'</b> 条 · 模式 '+(d.mode==='ai'?'AI 语义':'离线粗拆')+(d.chunks>1?(' · '+d.chunks+' 段'):'');
+  if(!d.blocks.length){
+    listEl.innerHTML = '<div class="empty ok">没有新增知识点（可能全部与库中已有内容重复，或文本过短）。</div>';
+    return;
+  }
+  listEl.innerHTML = d.blocks.map(b=>{
+    const pts = b.points.map((p,i)=>`<div class="pt"><div class="n">${i+1}</div><div><div class="t">${esc(p.title)}</div><div class="id">知识点 id ${p.id}</div></div></div>`).join('');
+    return `<div class="block">
+      <div class="bhead">
+        <span class="badge">${esc(b.domain)}</span>
+        <span class="badge g">${esc(b.topic)}</span>
+        <span class="sum">${esc(b.summary||'')}</span>
+        <span class="sum" style="flex:0 0 auto;color:var(--accent2)">+${b.added} 条</span>
+      </div>
+      ${pts}
+    </div>`;
+  }).join('');
+  toast('已拆解并写入 '+d.total_points+' 条知识点', true);
+}
+$('#btnSplit').onclick = split;
+</script>
+</body>
+</html>

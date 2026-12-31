@@ -12,11 +12,15 @@ import os
 import re
 import json
 import sqlite3
+import threading
 
 import db
 import textlib
 
 VAULT_DIR = os.path.join(db.BASE_DIR, "文件库", "02_知识架构", "Obsidian库")
+
+# 串行化 vault 镜像导出：多个请求线程/后台任务并发导出时会互相删改 .md，用一把可重入锁兜住。
+_EXPORT_LOCK = threading.RLock()
 
 KINDS = {
     "trunk": "主干", "branch": "枝", "twig": "细枝", "leaf": "叶",
@@ -454,6 +458,12 @@ def _fm(v):
 
 
 def export_vault(conn):
+    """并发安全的入口：整库导出加可重入锁，避免多线程互删/互覆盖 .md 文件。"""
+    with _EXPORT_LOCK:
+        return _export_vault_impl(conn)
+
+
+def _export_vault_impl(conn):
     """把知识节点镜像为 Obsidian 兼容的纯文本库：每节点一篇 .md（frontmatter + [[wikilink]]），
     外加 JSON Canvas 文件描述思维逻辑图的坐标与连线。"""
     try:

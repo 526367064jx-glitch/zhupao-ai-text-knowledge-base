@@ -19,7 +19,14 @@ import db
 
 LIB_NAME = "文件库"
 APP_NAME = "助跑AI 文本知识库"
-APP_VERSION = "1.10.0"
+
+
+def _app_version():
+    """版本号统一从 config.json 读取，避免各处写死后与主版本漂移。"""
+    try:
+        return db.load_config().get("version") or "1.0.0"
+    except Exception:  # noqa: BLE001
+        return "1.0.0"
 
 # (目录名, 说明)
 SUBDIRS = [
@@ -154,7 +161,7 @@ def info():
         total_size += size
         folders.append({"name": name, "desc": desc, "path": d, "count": len(files),
                         "size": size, "files": files})
-    return {"root": r, "app": APP_NAME, "version": APP_VERSION,
+    return {"root": r, "app": APP_NAME, "version": _app_version(),
             "folders": folders, "files": total_files, "size": total_size,
             "backups": list_backups()}
 
@@ -229,7 +236,7 @@ def backup(include_media=False, note=""):
             c.close()
 
         manifest = {
-            "app": APP_NAME, "version": APP_VERSION,
+            "app": APP_NAME, "version": _app_version(),
             "created_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "counts": counts, "words": total_chars,
             "include_media": bool(include_media), "note": note or "",

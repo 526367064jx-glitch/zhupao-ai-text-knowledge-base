@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -88,10 +89,16 @@ namespace ZhuPaoAI
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            // 缓存指纹 = 载荷在 exe 内的偏移与长度：载荷一变就重解包，
+            // 只判断 .ready 是否存在会让升级后的旧缓存永远被沿用。
             string marker = Path.Combine(CacheDir, ".ready");
-            if (!File.Exists(marker))
+            string sig = PayloadSig();
+            string have = "";
+            try { if (File.Exists(marker)) have = File.ReadAllText(marker).Trim(); }
+            catch { }
+            if (sig.Length == 0 || have != sig)
             {
-                if (!ExtractWithSplash(marker))
+                if (!ExtractWithSplash(marker, sig))
                 {
                     return;
                 }
@@ -173,15 +180,29 @@ namespace ZhuPaoAI
                 MessageBox.Show("运行环境不完整：" + CacheDir, APP_TITLE);
                 return;
             }
-            ProcessStartInfo psi = new ProcessStartInfo(py, "\"" + script + "\"");
+            // 不能直接写 ProcessStartInfo.EnvironmentVariables：它内部是大小写不敏感的
+            // StringDictionary，系统环境里只要同时存在 NO_PROXY 与 no_proxy（代理/VPN
+            // 工具很常见），取该属性就会抛「已添加项。字典中的关键字…」，后端根本起不来。
+            // 改用 .cmd 传环境变量，顺便把后端标准输出落到日志里便于排障。
+            string logDir = Path.Combine(DataRoot, "logs");
+            Directory.CreateDirectory(logDir);
+            string log = Path.Combine(logDir, "server.log");
+            try { if (File.Exists(log)) File.Delete(log); } catch { }
+            string runner = Path.Combine(CacheDir, "_run_server.cmd");
+            StringBuilder cmd = new StringBuilder();
+            cmd.AppendLine("@echo off");
+            cmd.AppendLine("set \"ZP_DATA_DIR=" + Path.Combine(DataRoot, "data") + "\"");
+            cmd.AppendLine("set \"ZP_LIB_DIR=" + Path.Combine(DataRoot, "文件库") + "\"");
+            cmd.AppendLine("set \"ZP_OUT_DIR=" + Path.Combine(ExeDir, "助跑AI_产出") + "\"");
+            cmd.AppendLine("set \"TEXTDB_NO_UI=1\"");
+            cmd.AppendLine("set \"PYTHONIOENCODING=utf-8\"");
+            cmd.AppendLine("\"" + py + "\" \"" + script + "\" >> \"" + log + "\" 2>&1");
+            File.WriteAllText(runner, cmd.ToString(), Encoding.Default);
+
+            ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", "/c \"" + runner + "\"");
             psi.WorkingDirectory = Path.Combine(CacheDir, "app");
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
-            psi.EnvironmentVariables["ZP_DATA_DIR"] = Path.Combine(DataRoot, "data");
-            psi.EnvironmentVariables["ZP_LIB_DIR"] = Path.Combine(DataRoot, "文件库");
-            psi.EnvironmentVariables["ZP_OUT_DIR"] = Path.Combine(ExeDir, "助跑AI_产出");
-            psi.EnvironmentVariables["TEXTDB_NO_UI"] = "1";
-            psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
             server = Process.Start(psi);
         }
 
@@ -189,15 +210,49 @@ namespace ZhuPaoAI
         {
             try
             {
+                // server 是 cmd.exe 外壳，真正的 python 是它的子进程：
+                // 只 Kill 外壳会留下孤儿进程继续占用 8765，必须整棵进程树结束。
                 if (server != null && !server.HasExited)
                 {
-                    server.Kill();
+                    ProcessStartInfo kill = new ProcessStartInfo("taskkill",
+                        "/PID " + server.Id + " /T /F");
+                    kill.UseShellExecute = false;
+                    kill.CreateNoWindow = true;
+                    Process.Start(kill);
                 }
             }
             catch { }
         }
 
-        static bool ExtractWithSplash(string marker)
+        // 载荷指纹：尾部 16 字节给出 ZIP 起始偏移，长度由文件总长推出
+        static string PayloadSig()
+        {
+            try
+            {
+                using (FileStream src = new FileStream(Application.ExecutablePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    if (src.Length < 16) return "";
+                    src.Seek(-16, SeekOrigin.End);
+                    byte[] tail = new byte[16];
+                    int got = 0;
+                    while (got < 16)
+                    {
+                        int k = src.Read(tail, got, 16 - got);
+                        if (k <= 0) return "";
+                        got += k;
+                    }
+                    long start = BitConverter.ToInt64(tail, 0);
+                    string magic = System.Text.Encoding.ASCII.GetString(tail, 8, 8);
+                    if (magic != MAGIC || start <= 0) return "";
+                    long len = src.Length - 16 - start;
+                    if (len <= 0) return "";
+                    return start.ToString() + ":" + len.ToString();
+                }
+            }
+            catch { return ""; }
+        }
+
+        static bool ExtractWithSplash(string marker, string sig)
         {
             Form f = new Form();
             f.Text = APP_TITLE;
@@ -227,12 +282,18 @@ namespace ZhuPaoAI
             {
                 try
                 {
+                    // 升级时旧缓存必须先清空：.NET Framework 的 ExtractToDirectory
+                    // 遇到同名文件会抛 IOException，覆盖不了升级包。
+                    if (Directory.Exists(CacheDir))
+                    {
+                        Directory.Delete(CacheDir, true);
+                    }
                     Directory.CreateDirectory(CacheDir);
                     string tmpZip = Path.Combine(CacheDir, "_payload.zip");
                     CopyAppendedPayload(tmpZip);
                     ZipFile.ExtractToDirectory(tmpZip, CacheDir);
                     File.Delete(tmpZip);
-                    File.WriteAllText(marker, APP_VER);
+                    File.WriteAllText(marker, sig);
                     ok = true;
                 }
                 catch (Exception ex) { err = ex.Message; }

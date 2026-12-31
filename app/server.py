@@ -37,6 +37,11 @@ import documents  # noqa: E402
 import diagram  # noqa: E402
 import aikb  # noqa: E402
 import assetpack  # noqa: E402
+import knowtree  # noqa: E402
+import aiagent  # noqa: E402
+import synthesizer  # noqa: E402
+import categorizer  # noqa: E402
+import dedup_text  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -49,6 +54,12 @@ CONTENT_TYPES = {
     ".svg": "image/svg+xml",
     ".png": "image/png",
     ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".m4a": "audio/mp4",
     ".ico": "image/x-icon",
     ".woff2": "font/woff2",
 }
@@ -145,15 +156,38 @@ def api_entries_list(c, body, q):
             cat = None
     src = q.get("source_type", [None])[0]
     qtext = q.get("q", [None])[0]
-    limit = int(q.get("limit", ["500"])[0])
+    try:
+        limit = int(q.get("limit", ["500"])[0])
+    except (TypeError, ValueError):
+        limit = 500
+    limit = max(1, min(limit, 20000))
     return {"entries": db.list_entries(c, category_id=cat, q=qtext, source_type=src,
                                        limit=limit, uncategorized=uncategorized, brief=brief)}
+
+
+def _media_public(rows):
+    """给媒体行补上可直接访问的地址（/media/...）。"""
+    root = os.path.normpath(os.path.join(db.DATA_DIR, "media"))
+    out = []
+    for r in rows or []:
+        p = r.get("local_path") or ""
+        ok = bool(p and os.path.isfile(p))
+        fp = os.path.normpath(p) if p else ""
+        rel = ""
+        inside = bool(ok and (fp == root or fp.startswith(root + os.sep)))
+        if inside:
+            rel = "/media/" + os.path.relpath(fp, root).replace(os.sep, "/")
+        r["exists"] = inside
+        r["url_local"] = rel
+        out.append(r)
+    return out
 
 
 def api_entry_get(c, body, q, entry_id):
     e = db.get_entry(c, entry_id)
     if not e:
         return None
+    e["media"] = _media_public(e.get("media"))
     st = db.latest_structure(c, entry_id)
     e["mindmap"] = st["data"] if st else None
     e["speakers_table"] = db.entry_speakers(c, entry_id)
@@ -572,7 +606,18 @@ def api_settings_get(c, body, q):
         safe["llm"]["api_key_masked"] = k[:3] + "***" + k[-2:] if len(k) > 6 else "***"
         safe["llm"]["api_key"] = ""
     safe["llm_configured"] = llm.is_configured(cfg)
+    safe["workspace"]["output_dir_effective"] = aikb.out_dir()
     return safe
+
+
+def _apply_workspace(cfg=None):
+    """把「存储位置」写进运行期：产出根目录留空则用软件目录下的 助跑AI_产出。"""
+    cfg = cfg if cfg is not None else db.load_config()
+    out = str((cfg.get("workspace") or {}).get("output_dir") or "").strip()
+    try:
+        aikb.set_out_dir(out or None)
+    except Exception:
+        pass
 
 
 def api_settings_set(c, body, q):
@@ -590,8 +635,10 @@ def api_settings_set(c, body, q):
             for k, v in body[sec].items():
                 cfg[sec][k] = v
     db.save_config(cfg)
+    _apply_workspace(cfg)
     return {"ok": True, "llm_configured": llm.is_configured(cfg),
-            "engines": media.engines_status(cfg)}
+            "engines": media.engines_status(cfg),
+            "output_dir": aikb.out_dir()}
 
 
 def api_engines(c, body, q):
@@ -786,6 +833,200 @@ def _scan_folder_tree(c, root):
     return tree
 
 
+def _read_files_concurrent(paths):
+    """并发读取一批文件内容（默认 8 线程），返回 bulk_import 需要的 items。
+
+    大目录首次导入时，读取/解析是主要耗时点；并发后体感「接近瞬间」。
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    def work(p):
+        try:
+            text, imgs = scanner.read_content(p)
+        except Exception as e:  # noqa: BLE001
+            return {"info": {"path": p, "name": os.path.basename(p)}, "text": "", "error": str(e)}
+        try:
+            st = os.stat(p)
+            size, mtime = st.st_size, int(st.st_mtime)
+        except OSError:
+            size, mtime = 0, 0
+        info = {"path": p, "name": os.path.basename(p), "folder": os.path.dirname(p),
+                "ext": os.path.splitext(p)[1].lower(), "kind": scanner.file_kind(p),
+                "size": size, "mtime": mtime}
+        return {"info": info, "text": text, "images": imgs,
+                "hash": scanner.text_hash(text), "title": scanner.guess_entry_title(p, text)}
+
+    out = []
+    if not paths:
+        return out
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(paths)))) as ex:
+        for r in ex.map(work, paths):
+            out.append(r)
+    return out
+
+
+DUP_PREVIEW_CHARS = 700
+
+
+def _dup_preview(text, limit=DUP_PREVIEW_CHARS):
+    """查重对比用的文本节选：压缩空白，去掉大段空行，不含任何 HTML。"""
+    s = text or ""
+    s = re.sub(r"[ \t\r\f\v]+", " ", s)
+    s = re.sub(r"\n{2,}", "\n", s).strip()
+    if len(s) > limit:
+        s = s[:limit] + "…"
+    return s
+
+
+def _entry_dup_info(c, entry_id, fallback_title=""):
+    """库内已有条目的对比信息（标题、来源路径、字数、正文节选）。"""
+    row = c.execute("SELECT id, title, content, origin, source_url FROM entries WHERE id=?",
+                    (entry_id,)).fetchone()
+    if not row:
+        return None
+    src = c.execute("SELECT path FROM file_sources WHERE entry_id=? ORDER BY rowid LIMIT 1",
+                    (entry_id,)).fetchone()
+    content = row["content"] or ""
+    return {"kind": "existing", "entry_id": row["id"],
+            "title": row["title"] or fallback_title or "未命名",
+            "path": (src["path"] if src else "") or (row["origin"] or row["source_url"] or ""),
+            "chars": len(content), "preview": _dup_preview(content)}
+
+
+def _find_import_duplicates(c, items, existing_by_path=None, threshold=6):
+    """导入前强制查重（不写库、不改文件），返回 (新文件项, 重复项, 读取失败项)。
+
+    重复判定与旧版一致，只是不再静默跳过：文件内容哈希完全相同（100%），或
+    SimHash 汉明距离 ≤ threshold（默认 6/64，约 91% 相似）。候选来自「全库已有
+    指纹」与「本批前面已确认不是重复的文件」。同路径改动的旧版本自身不参与比对，
+    否则每次更新文件都会被误判成自己的重复。
+    """
+    ok = [i for i in items if not i.get("error")]
+    errs = [i for i in items if i.get("error")]
+    if not ok:
+        return [], [], errs
+    try:
+        dedup_text.rebuild_missing(c)
+        pool = dedup_text.load_fps(c)
+    except Exception as e:  # noqa: BLE001 指纹池失败仍用文件哈希与本批指纹查重
+        print("[dedupe] 指纹池载入失败（继续用文件哈希/本批指纹）:", e)
+        try:
+            pool = dedup_text.load_fps(c)
+        except Exception:  # noqa: BLE001
+            pool = []
+    if existing_by_path is None:
+        try:
+            existing_by_path = {s["path"]: s for s in db.list_sources(c)}
+        except Exception:  # noqa: BLE001
+            existing_by_path = {}
+    seen = []  # [(fp, path, title, item)]
+    clean, duplicates = [], []
+    for it in ok:
+        info = it.get("info") or {}
+        path = info.get("path") or ""
+        text = (it.get("text") or "").strip()
+        title = it.get("title") or info.get("name") or "未命名"
+        own_eid = (existing_by_path.get(path) or {}).get("entry_id")
+        hit = None
+        hv = it.get("hash") or ""
+        if hv:
+            try:
+                dup_src = db.source_by_hash(c, hv)
+            except Exception:  # noqa: BLE001
+                dup_src = None
+            if dup_src and dup_src.get("entry_id") != own_eid:
+                cand = _entry_dup_info(c, dup_src["entry_id"])
+                if cand:
+                    cand.update({"similarity": 100, "match": "exact"})
+                    hit = cand
+        fp = None
+        if not hit:
+            fp = dedup_text.simhash64(text)
+            best = None  # (distance, kind, ref, title)
+            if fp:
+                for pfp, pid, ptitle in pool:
+                    if own_eid is not None and pid == own_eid:
+                        continue
+                    d = dedup_text.hamming(fp, pfp)
+                    if d <= threshold and (best is None or d < best[0]):
+                        best = (d, "existing", pid, ptitle)
+                for sfp, spath, stitle, sit in seen:
+                    d = dedup_text.hamming(fp, sfp)
+                    if d <= threshold and (best is None or d < best[0]):
+                        best = (d, "batch", sit, stitle)
+            if best:
+                d, kind, ref, rtitle = best
+                similarity = int(round((64 - d) / 64.0 * 100))
+                if kind == "existing":
+                    cand = _entry_dup_info(c, ref, rtitle)
+                    if cand:
+                        cand.update({"similarity": similarity, "match": "fingerprint"})
+                        hit = cand
+                else:
+                    sinfo = ref.get("info") or {}
+                    stext = (ref.get("text") or "").strip()
+                    hit = {"kind": "batch", "entry_id": None, "title": rtitle,
+                           "path": sinfo.get("path") or "", "chars": len(stext),
+                           "preview": _dup_preview(stext), "similarity": similarity,
+                           "match": "fingerprint"}
+        if hit:
+            duplicates.append({
+                "path": path, "name": info.get("name") or os.path.basename(path),
+                "title": title, "chars": len(text), "preview": _dup_preview(text),
+                "similarity": hit.get("similarity", 0), "match": hit.get("match", ""),
+                "candidate": {k: hit.get(k) for k in
+                              ("kind", "entry_id", "title", "path", "chars", "preview")},
+            })
+            continue
+        clean.append(it)
+        if fp is None:
+            fp = dedup_text.simhash64(text)
+        if fp:
+            seen.append((fp, path, title, it))
+    return clean, duplicates, errs
+
+
+def _import_review_payload(clean, duplicates, errs, pre_skipped=None):
+    """第一阶段：有重复就先把对比信息交还前端，由用户逐项决定，不写库。"""
+    return {
+        "need_review": True,
+        "review": {
+            "total_read": len(clean) + len(duplicates) + len(errs),
+            "new_count": len(clean),
+            "duplicate_count": len(duplicates),
+            "error_count": len(errs),
+            "pre_skipped_count": len(pre_skipped or []),
+            "duplicates": duplicates,
+            "errors": [{"path": i["info"]["path"], "error": i["error"]} for i in errs],
+        },
+    }
+
+
+def _split_import_decisions(duplicates, decisions):
+    """第二阶段：解析用户决定。keep=保留并入库；其余（含缺省/未知值）一律不保留、不入库。"""
+    decisions = decisions if isinstance(decisions, dict) else {}
+    keep_paths, skip_list = [], []
+    for d in duplicates:
+        p = d["path"]
+        choice = str(decisions.get(p, "skip")).strip().lower()
+        if choice in ("keep", "both", "保留"):
+            keep_paths.append(p)
+        else:
+            cand_title = (d.get("candidate") or {}).get("title") or ""
+            skip_list.append({
+                "path": p, "duplicate": True,
+                "reason": "重复未保留：与《%s》相似 %s%%" % (cand_title, d.get("similarity", "")),
+                "candidate_title": cand_title, "similarity": d.get("similarity", 0),
+            })
+    return keep_paths, skip_list
+
+
+def _truthy(v):
+    if isinstance(v, bool):
+        return v
+    return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+
 def api_folders_list(c, body, q):
     rows = []
     for r in c.execute("SELECT * FROM watch_folders ORDER BY id DESC"):
@@ -882,39 +1123,57 @@ def api_folders_import(c, body, q):
     expanded = []
     for p in paths:
         ap = os.path.abspath(p)
+        try:
+            if os.path.commonpath([root, ap]) != root:
+                continue
+        except ValueError:
+            continue
         if os.path.isdir(ap):
             expanded.extend([f["path"] for f in scanner.scan_folder(ap, max_files=3000)])
         elif os.path.isfile(ap):
-            try:
-                if os.path.commonpath([root, ap]) != root:
-                    continue
-            except ValueError:
-                continue
             expanded.append(ap)
     expanded = list(dict.fromkeys(expanded))
     if not expanded:
         raise ValueError("没有可导入的文件")
-    items = []
+    # 增量 + 只读改动：先按「路径 + mtime」过滤掉已导入且未改动的文件，连内容都不读（瞬间完成）
+    existing = {s["path"]: s for s in db.list_sources(c)}
+    read_paths, pre_skip = [], []
     for p in expanded:
+        old = existing.get(p)
         try:
-            text, imgs = scanner.read_content(p)
-        except Exception as e:  # noqa: BLE001
-            items.append({"info": {"path": p, "name": os.path.basename(p)}, "text": "", "error": str(e)})
+            mt = int(os.stat(p).st_mtime) if os.path.isfile(p) else None
+        except OSError:
+            mt = None
+        if old and old.get("mtime") == mt:
+            pre_skip.append({"path": p, "reason": "已导入且未修改"})
             continue
-        st = os.stat(p) if os.path.exists(p) else None
-        info = {
-            "path": p, "name": os.path.basename(p), "folder": os.path.dirname(p),
-            "ext": os.path.splitext(p)[1].lower(), "kind": scanner.file_kind(p),
-            "size": st.st_size if st else 0, "mtime": int(st.st_mtime) if st else 0,
-        }
-        items.append({"info": info, "text": text, "images": imgs, "hash": scanner.text_hash(text),
-                      "title": scanner.guess_entry_title(p, text)})
-    cfg = db.get_settings(c)
-    res = db.bulk_import(c, [i for i in items if not i.get("error")], category_id=None,
-                         tags=_pick(body, "tags", default=["待整理"]),
-                         attrib_fn=_attrib_for)
-    res["errors"] = res.get("errors", []) + [{"path": i["info"]["path"], "error": i["error"]}
-                                             for i in items if i.get("error")]
+        read_paths.append(p)
+    if not read_paths:
+        res = {"created": [], "skipped": pre_skip, "errors": []}
+    else:
+        items = _read_files_concurrent(read_paths)
+        # 强制查重：无论前端传什么 dedupe 参数都先分析；有重复且未确认就只返回对比信息
+        clean, dups, errs = _find_import_duplicates(c, items, existing_by_path=existing)
+        confirm = _truthy(_pick(body, "confirm", default=False))
+        if dups and not confirm:
+            return _import_review_payload(clean, dups, errs, pre_skip)
+        keep_paths, dup_skips = _split_import_decisions(
+            dups, _pick(body, "decisions", default={})) if dups else ([], [])
+        by_path = {(i.get("info") or {}).get("path"): i for i in items if not i.get("error")}
+        to_import = clean + [by_path[p] for p in keep_paths if p in by_path]
+        res = db.bulk_import(c, to_import, category_id=None,
+                             tags=_pick(body, "tags", default=["待整理"]),
+                             attrib_fn=_attrib_for,
+                             allow_duplicates=set(keep_paths))
+        res["skipped"] = pre_skip + dup_skips + res.get("skipped", [])
+        res["errors"] = res.get("errors", []) + [{"path": i["info"]["path"], "error": i["error"]} for i in errs]
+        res["duplicates_kept"] = len(keep_paths)
+        res["duplicates_skipped"] = len(dup_skips)
+    res["created_count"] = len(res.get("created", []))
+    res["skipped_count"] = len(res.get("skipped", []))
+    res["error_count"] = len(res.get("errors", []))
+    res.setdefault("duplicates_kept", 0)
+    res.setdefault("duplicates_skipped", 0)
     tree = _scan_folder_tree(c, root)
     ts = db.now_iso()
     c.execute("UPDATE watch_folders SET tree=?, file_count=?, scanned_at=? WHERE id=?",
@@ -929,7 +1188,13 @@ def api_folders_import(c, body, q):
 def api_export(c, body, q):
     """导出全部条目为 Markdown，落到 文件库\\01_文本导出，返回路径。"""
     entries = db.list_entries(c, limit=100000)
-    fn = os.path.join(library.dir_for("text"), f"文本库导出_{db.today()}.md")
+    base = os.path.join(library.dir_for("text"), f"文本库导出_{db.today()}")
+    fn = base + ".md"
+    # 同一天多次导出不覆盖旧文件：追加 _2、_3 ……
+    i = 2
+    while os.path.exists(fn):
+        fn = f"{base}_{i}.md"
+        i += 1
     with open(fn, "w", encoding="utf-8") as f:
         for e in entries:
             f.write(f"# {e['title']}\n\n> 日期：{e['created_at']}　来源：{e.get('platform') or e['source_type']}　"
@@ -983,43 +1248,30 @@ def api_import_files(c, body, q):
     paths = _pick(body, "paths", default=[]) or []
     if not paths:
         raise ValueError("请先勾选要导入的文件")
-    items = []
-    for p in paths:
-        try:
-            text, imgs = scanner.read_content(p)
-        except Exception as e:  # noqa: BLE001
-            items.append({"info": {"path": p, "name": os.path.basename(p)}, "text": "", "error": str(e)})
-            continue
-        st = os.stat(p) if os.path.exists(p) else None
-        info = {
-            "path": p,
-            "name": os.path.basename(p),
-            "folder": os.path.dirname(p),
-            "ext": os.path.splitext(p)[1].lower(),
-            "kind": scanner.file_kind(p),
-            "size": st.st_size if st else 0,
-            "mtime": int(st.st_mtime) if st else 0,
-        }
-        items.append({
-            "info": info,
-            "text": text,
-            "images": imgs,
-            "hash": scanner.text_hash(text),
-            "title": scanner.guess_entry_title(p, text),
-        })
-    root = _pick(body, "root", default="")
-    if root:
-        for it in items:
-            it["info"]["folder"] = os.path.dirname(it["info"]["path"])
+    items = _read_files_concurrent(paths)
+    # 强制查重：与 /api/folders/import 共用同一套分析；有重复先返回对比信息，不写库
+    clean, dups, errs = _find_import_duplicates(c, items)
+    confirm = _truthy(_pick(body, "confirm", default=False))
+    if dups and not confirm:
+        return _import_review_payload(clean, dups, errs)
+    keep_paths, dup_skips = _split_import_decisions(
+        dups, _pick(body, "decisions", default={})) if dups else ([], [])
+    by_path = {(i.get("info") or {}).get("path"): i for i in items if not i.get("error")}
+    to_import = clean + [by_path[p] for p in keep_paths if p in by_path]
     cfg = db.get_settings(c)
     use_ai = bool(_pick(body, "detect_speakers", default=True))
-    res = db.bulk_import(c, [i for i in items if not i.get("error")],
+    res = db.bulk_import(c, to_import,
                          category_id=_pick(body, "category_id", default=None),
                          tags=_pick(body, "tags", default=None),
-                         attrib_fn=lambda t, ti: _attrib_for(t, ti, cfg, use_ai=use_ai))
-    for it in items:
-        if it.get("error"):
-            res["errors"].append({"path": it["info"]["path"], "error": it["error"]})
+                         attrib_fn=lambda t, ti: _attrib_for(t, ti, cfg, use_ai=use_ai),
+                         allow_duplicates=set(keep_paths))
+    res["skipped"] = dup_skips + res.get("skipped", [])
+    res["errors"] = res.get("errors", []) + [{"path": i["info"]["path"], "error": i["error"]} for i in errs]
+    res["created_count"] = len(res.get("created", []))
+    res["skipped_count"] = len(res.get("skipped", []))
+    res["error_count"] = len(res.get("errors", []))
+    res["duplicates_kept"] = len(keep_paths)
+    res["duplicates_skipped"] = len(dup_skips)
     return res
 
 
@@ -1900,7 +2152,7 @@ def _serve_output_file(self, oid):
     if not r:
         return self._json(404, {"error": "文件记录不存在"})
     fp = r["path"]
-    root = os.path.abspath(aikb.out_dir()).lower()
+    root = os.path.abspath(aikb.out_dir()).lower() + os.sep
     if not fp or not os.path.abspath(fp).lower().startswith(root) or not os.path.isfile(fp):
         return self._json(404, {"error": "文件不存在"})
     ext = os.path.splitext(fp)[1].lower()
@@ -2089,7 +2341,494 @@ def api_assetpack(c, body, q):
 
 
 # ---------------------------------------------------------------- router
+# ---------------------------------------------------------------- 知识树 knowtree
+def api_kt_tree(c, body, q):
+    return knowtree.tree(c)
+
+
+def api_kt_overview(c, body, q):
+    return knowtree.stats(c)
+
+
+def api_kt_domain(c, body, q):
+    domain = (q.get("domain") or [""])[0]
+    return knowtree.domain_detail(c, domain)
+
+
+def api_kt_topic(c, body, q):
+    domain = (q.get("domain") or [""])[0]
+    topic = (q.get("topic") or [""])[0]
+    return knowtree.topic_detail(c, domain, topic)
+
+
+def api_kt_synth(c, body, q):
+    domain = body.get("domain") or (q.get("domain") or [""])[0]
+    topic = body.get("topic") or (q.get("topic") or [""])[0]
+    return knowtree.synth_topic(c, domain, topic)
+
+
+def api_kt_synth_batch(c, body, q):
+    return knowtree.synth_batch_start(min_points=int(body.get("min_points") or 3),
+                                      limit=(int(body["limit"]) if body.get("limit") else None),
+                                      workers=int(body.get("workers") or 3),
+                                      refresh=bool(body.get("refresh", False)))
+
+
+def api_kt_synth_status(c, body, q):
+    return knowtree.synth_status()
+
+
+def api_kt_synth_stop(c, body, q):
+    return knowtree.synth_stop()
+
+
+def api_kt_synth_pending(c, body, q):
+    min_points = int((q.get("min_points") or ["3"])[0])
+    rows = knowtree.synth_pending(c, min_points)
+    return {"count": len(rows), "topics": rows[:60]}
+
+
+def api_kt_point(c, body, q, pid):
+    return knowtree.point_detail(c, pid)
+
+
+def api_kt_orbit(c, body, q):
+    return knowtree.orbit_graph(c)
+
+
+def api_kt_search(c, body, q):
+    kw = body.get("q") or (q.get("q") or [""])[0] or body.get("kw") or ""
+    domain = body.get("domain") or (q.get("domain") or [""])[0]
+    topic = body.get("topic") or (q.get("topic") or [""])[0]
+    limit = body.get("limit") or (q.get("limit") or [30])[0]
+    offset = body.get("offset") or (q.get("offset") or [0])[0]
+    return knowtree.search_points(c, kw, domain, topic, limit, offset)
+
+
+def api_kt_branch_create(c, body, q):
+    return knowtree.create_branch(c, body.get("domain") or "", body.get("topic") or "",
+                                  body.get("color") or "")
+
+
+def api_kt_branch_update(c, body, q):
+    return knowtree.update_branch(c, body.get("domain") or "", body.get("topic") or "",
+                                  body.get("new_topic"), body.get("color"))
+
+
+def api_kt_branch_delete(c, body, q):
+    return knowtree.delete_branch(c, body.get("domain") or "", body.get("topic") or "")
+
+
+def api_kt_point_move(c, body, q):
+    return knowtree.move_points(c, body.get("ids") or [], body.get("target_domain") or "",
+                                body.get("target_topic") or "")
+
+
+def api_kt_topic_move(c, body, q):
+    return knowtree.move_topic(c, body.get("domain") or "", body.get("topic") or "",
+                               body.get("target_domain") or "", body.get("target_topic") or "")
+
+
+def api_kt_build(c, body, q):
+    ids = body.get("ids")
+    if ids:
+        ids = [int(i) for i in ids]
+    return knowtree.build_start(ids=ids, limit=int(body.get("limit") or 20),
+                                only_missing=bool(body.get("only_missing", True)),
+                                use_ai=bool(body.get("use_ai", True)))
+
+
+def api_kt_status(c, body, q):
+    return knowtree.build_status()
+
+
+def api_kt_stop(c, body, q):
+    return knowtree.build_stop()
+
+
+def api_kt_docs(c, body, q):
+    return {"docs": knowtree.docs_status(c)}
+
+
+def api_kt_decompose(c, body, q, eid):
+    e = db.get_entry(c, eid)
+    if not e:
+        return None
+    n = knowtree.decompose_entry(c, e, force=bool((body or {}).get("force")))
+    return {"ok": True, "points": n}
+
+
+# ---------------------------------------------------------------- 知识库智能体（对话窗口 / MCP / API）
+def api_ai_chat(c, body, q):
+    msg = str(_pick(body, "message", default="") or "").strip()
+    if not msg:
+        raise ValueError("消息为空")
+    return aiagent.chat(c, msg, history=_pick(body, "history", default=[]) or [])
+
+
+def api_ai_answer(c, body, q):
+    qq = str(_pick(body, "question", default="") or _q1(q, "q") or "").strip()
+    if not qq:
+        raise ValueError("问题为空")
+    return aiagent.answer(c, qq, top_k=int(_pick(body, "top_k", default=8) or 8))
+
+
+def api_ai_search(c, body, q):
+    query = str(_pick(body, "query", default="") or _q1(q, "q") or "").strip()
+    return knowtree.search(c, query, limit=int(_q1(q, "limit") or _pick(body, "limit", default=10) or 10))
+
+
+def api_ai_kb_add(c, body, q):
+    return knowtree.add_manual_point(
+        c,
+        title=str(_pick(body, "title", default="") or ""),
+        thesis=str(_pick(body, "thesis", default="") or ""),
+        body=str(_pick(body, "body", default="") or ""),
+        domain=str(_pick(body, "domain", default="未分类") or "未分类"),
+        topic=str(_pick(body, "topic", default="综合") or "综合"),
+        tags=_pick(body, "tags", default=[]) or [],
+        questions=_pick(body, "questions", default=[]) or [],
+        importance=_pick(body, "importance", default=3) or 3,
+        entry_id=int(_pick(body, "entry_id", default=0) or 0),
+        force=bool(_pick(body, "force", default=False)),
+    )
+
+
+def api_ai_kb_tree(c, body, q):
+    d = knowtree.tree(c)
+    if isinstance(d, dict):
+        d = dict(d)
+        d["ok"] = True
+        return d
+    return {"ok": True, "domains": [], "stats": {}}
+
+
+def api_ai_kb_point(c, body, q, pid):
+    d = knowtree.point_detail(c, pid)
+    if not d:
+        return {"ok": False, "error": "知识点不存在"}
+    return {"ok": True, "point": d}
+
+
+def api_kt_reclassify(c, body, q):
+    use_ai = bool(body.get("use_ai", True))
+    refresh_weak = bool(body.get("refresh_weak", False))
+    return knowtree.reclassify_unclassified(c, use_ai=use_ai, refresh_weak=refresh_weak)
+
+
+def api_kt_doc_points(c, body, q, eid):
+    return {"points": knowtree._doc_points_brief(c, int(eid))}
+
+
+def api_syn_make(c, body, q):
+    topic = str(_pick(body, "topic", default="") or _q1(q, "topic") or "").strip()
+    if not topic:
+        raise ValueError("主题为空")
+    mode = str(_pick(body, "mode", default="auto") or "auto")
+    save = bool(_pick(body, "save", default=True))
+    max_sources = int(_pick(body, "max_sources", default=18) or 18)
+    return synthesizer.synthesize(c, topic, mode=mode, save=save, max_sources=max_sources)
+
+
+def api_syn_history(c, body, q):
+    return {"history": synthesizer.list_history(c, limit=60)}
+
+
+def api_syn_get(c, body, q, sid):
+    d = synthesizer.get_syn(c, int(sid))
+    if not d:
+        return {"ok": False, "error": "不存在"}
+    return d
+
+
+def api_syn_save(c, body, q, sid):
+    cat = _pick(body, "category_id", default=None)
+    return synthesizer.save_as_entry(c, int(sid), category_id=cat)
+
+
+def api_syn_suggest(c, body, q):
+    theme = str(_pick(body, "theme", default="") or "")
+    return {"suggestions": synthesizer.topic_suggestions(c, theme, limit=10)}
+
+
+_CAT_JOB = {"running": False, "done": 0, "total": 0, "updated": 0, "error": "", "mode": ""}
+
+
+def api_cat_status(c, body, q):
+    d = dict(_CAT_JOB)
+    d["left"] = c.execute(
+        "SELECT COUNT(*) FROM entries WHERE status='active' AND is_derived=0 "
+        "AND (category_id IS NULL OR category_id='')").fetchone()[0]
+    return d
+
+
+def api_cat_all(c, body, q):
+    """把所有未归类的原文按内容归入分类。同步执行（批量 LLM，全库约几分钟）。"""
+    use_ai = bool(_pick(body, "use_ai", default=True))
+    limit = int(_pick(body, "limit", default=0) or 0)
+    _CAT_JOB.update({"running": True, "done": 0, "total": 0, "updated": 0, "error": ""})
+    try:
+        def _pg(p):
+            _CAT_JOB.update({"done": p.get("done", 0), "total": p.get("total", 0)})
+        r = categorizer.classify_entries(c, batch_size=24, use_ai=use_ai, progress=_pg, limit=limit)
+        _CAT_JOB.update({"running": False, "updated": r.get("updated", 0), "mode": r.get("mode", ""),
+                         "done": r.get("total", 0), "total": r.get("total", 0)})
+        return r
+    except Exception as ex:  # noqa: BLE001
+        _CAT_JOB.update({"running": False, "error": str(ex)})
+        raise
+
+
+def api_kt_duplicates(c, body, q):
+    th = _q1(q, "threshold") or _pick(body, "threshold", default=0.85) or 0.85
+    return knowtree.find_duplicates(c, threshold=th)
+
+
+def api_kt_dedup_delete(c, body, q):
+    ids = _pick(body, "ids", default=[]) or []
+    if isinstance(ids, (int, str)):
+        ids = [ids]
+    return knowtree.delete_points(c, ids)
+
+
+def api_kt_dedup_merge(c, body, q):
+    keep = _pick(body, "keep", default=None)
+    if keep is None:
+        raise ValueError("缺少 keep（保留的知识点 id）")
+    remove = _pick(body, "remove", default=[]) or []
+    return knowtree.merge_points(c, keep, remove)
+
+
+def api_ai_split(c, body, q):
+    text = str(_pick(body, "text", default="") or "").strip()
+    if not text:
+        raise ValueError("文本为空")
+    return knowtree.decompose_text(
+        c, text,
+        title=str(_pick(body, "title", default="") or ""),
+        use_ai=bool(_pick(body, "use_ai", default=True)),
+    )
+
+
+# ---------------------------------------------------------------- 外部能力接入（v1.20）
+def _integrations():
+    import integrations
+    integrations.ensure_dirs()
+    return integrations
+
+
+def api_int_capabilities(c, body, q):
+    return _integrations().capabilities()
+
+
+def api_int_md_convert(c, body, q):
+    src = str(_pick(body, "source", default="") or "").strip()
+    if not src:
+        raise ValueError("请给出文件路径或网址")
+    got = _integrations().md_convert(src, save_name=str(_pick(body, "name", default="") or ""))
+    if _pick(body, "save", default=False):
+        eid = db.create_entry(c, got["title"], got["markdown"], source_type="file" if got["kind"] == "file" else "web",
+                              source_url=(src if got["kind"] == "url" else ""), platform=got.get("engine") or "",
+                              note="MarkItDown 转换入库")
+        got["entry_id"] = eid
+    return got
+
+
+def api_int_vault_sync(c, body, q):
+    return _integrations().vault_sync(c, with_points=bool(_pick(body, "with_points", default=True)),
+                                      limit_entries=int(_pick(body, "limit", default=0) or 0))
+
+
+def api_int_vault_status(c, body, q):
+    return _integrations().qmd_health()
+
+
+def api_int_qmd_search(c, body, q):
+    query = str(_pick(body, "query", "q", default="") or _q1(q, "query") or _q1(q, "q") or "").strip()
+    return _integrations().qmd_search(query, limit=int(_pick(body, "limit", default=10) or 10),
+                                      mode=str(_pick(body, "mode", default="auto") or "auto"))
+
+
+def api_int_qmd_update(c, body, q):
+    return _integrations().qmd_update()
+
+
+def api_int_qmd_embed(c, body, q):
+    """启动后台向量化：立刻返回，不把请求挂住几十分钟。"""
+    return _integrations().qmd_embed_async(force=bool(_pick(body, "force", default=False)))
+
+
+def api_int_qmd_embed_state(c, body, q):
+    return _integrations().qmd_embed_state()
+
+
+def api_int_qmd_progress(c, body, q):
+    return _integrations().qmd_progress()
+
+
+def api_int_publish_status(c, body, q):
+    return _integrations().publish_state()
+
+
+def api_int_publish_trigger(c, body, q):
+    return _integrations().publish_async()
+
+
+def api_int_skills_list(c, body, q):
+    return _integrations().skills_list()
+
+
+def api_int_skill_read(c, body, q):
+    name = str(_pick(body, "name", default="") or _q1(q, "name") or "").strip()
+    return _integrations().skill_read(name)
+
+
+def api_int_skill_asset(c, body, q):
+    name = str(_pick(body, "name", default="") or _q1(q, "name") or "").strip()
+    rel = str(_pick(body, "rel", default="") or _q1(q, "rel") or "").strip()
+    return _integrations().skill_asset(name, rel)
+
+
+def api_ingest_url(c, body, q):
+    """粘贴网址直接入库（X 帖子含图文 / 通用网页 / 视频页）。"""
+    import ingest_url
+    raw = str(_pick(body, "text", "url", default="") or "").strip()
+    if not raw:
+        raise ValueError("请粘贴网址")
+    res = ingest_url.ingest(
+        c, raw,
+        want_images=bool(_pick(body, "images", default=True)),
+        download_video=bool(_pick(body, "video", default=False)),
+        category_id=_pick(body, "category_id", default=None),
+        force=bool(_pick(body, "force", default=False)),
+        per_url=bool(_pick(body, "per_url", default=False)),
+    )
+    ids = [r["entry_id"] for r in res.get("results") or [] if r.get("entry_id")]
+    # 入库后按需自动穿透整理
+    auto = _pick(body, "auto_kt", default=True)
+    if auto and ids:
+        started = []
+        for eid in ids:
+            row = c.execute("SELECT COUNT(*) FROM kt_docs WHERE entry_id=? AND status='done'", (eid,)).fetchone()
+            if row and row[0]:
+                continue
+            try:
+                knowtree.build_start(ids=[eid], limit=1, only_missing=True, use_ai=True)
+                started.append(eid)
+            except Exception as exc:  # noqa: BLE001
+                res.setdefault("warnings", []).append("穿透整理未启动 %s: %s" % (eid, exc))
+        res["build_started"] = started
+    # 入库即发布：后台写进 Obsidian 镜像并刷新 QMD 索引，让 agent 的混合检索立刻能搜到新内容
+    if ids:
+        try:
+            import integrations as _ig
+            res["publish"] = _ig.publish_async()
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault("warnings", []).append("镜像同步未启动: %s" % exc)
+    return res
+
+
+def api_entry_media(c, body, q, entry_id):
+    return {"media": _media_public(db.list_entry_media(c, entry_id))}
+
+
+# ---------------------------------------------------------------- 能力中心（v1.22）
+def _abilities():
+    import abilities
+    return abilities
+
+
+def api_cap_list(c, body, q):
+    """能力清单：分组 + 每个能力的参数 schema + 外部库就绪状态。"""
+    A = _abilities()
+    grp = str(_pick(body, "group", default="") or _q1(q, "group") or "").strip()
+    return {"ok": True, "caps": A.caps(grp or None), "groups": A.groups(),
+            "readiness": A.readiness(), "count": len(A.caps(grp or None))}
+
+
+def api_cap_readiness(c, body, q):
+    return {"ok": True, "readiness": _abilities().readiness()}
+
+
+def api_cap_run(c, body, q):
+    """执行一个能力。args 可整体传入，也可把参数平铺在 body 上。"""
+    A = _abilities()
+    name = str(_pick(body, "cap", "name", default="") or _q1(q, "cap") or "").strip()
+    args = _pick(body, "args", default=None)
+    if not isinstance(args, dict):
+        args = {k: v for k, v in (body or {}).items() if k not in ("cap", "name", "args")}
+    return A.run(name, args, conn=c)
+
+
+def api_cap_selftest(c, body, q):
+    return _abilities().selftest()
+
+
 ROUTES = [
+    ("GET", r"/api/cap/list", api_cap_list),
+    ("GET", r"/api/cap/readiness", api_cap_readiness),
+    ("POST", r"/api/cap/run", api_cap_run),
+    ("GET", r"/api/cap/selftest", api_cap_selftest),
+    ("POST", r"/api/ingest/url", api_ingest_url),
+    ("GET", r"/api/int/capabilities", api_int_capabilities),
+    ("POST", r"/api/int/md", api_int_md_convert),
+    ("POST", r"/api/int/vault/sync", api_int_vault_sync),
+    ("GET", r"/api/int/vault/status", api_int_vault_status),
+    ("POST", r"/api/int/qmd/search", api_int_qmd_search),
+    ("GET", r"/api/int/qmd/search", api_int_qmd_search),
+    ("POST", r"/api/int/qmd/update", api_int_qmd_update),
+    ("POST", r"/api/int/qmd/embed", api_int_qmd_embed),
+    ("GET", r"/api/int/qmd/progress", api_int_qmd_progress),
+    ("GET", r"/api/int/publish/status", api_int_publish_status),
+    ("POST", r"/api/int/publish", api_int_publish_trigger),
+    ("GET", r"/api/int/qmd/embed", api_int_qmd_embed_state),
+    ("GET", r"/api/int/skills", api_int_skills_list),
+    ("GET", r"/api/int/skill", api_int_skill_read),
+    ("GET", r"/api/int/skill/asset", api_int_skill_asset),
+    ("GET", r"/api/entries/(\d+)/media", api_entry_media),
+    ("GET", r"/api/kt/tree", api_kt_tree),
+    ("GET", r"/api/kt/overview", api_kt_overview),
+    ("GET", r"/api/kt/domain", api_kt_domain),
+    ("GET", r"/api/kt/topic", api_kt_topic),
+    ("GET", r"/api/kt/orbit", api_kt_orbit),
+    ("GET", r"/api/kt/search", api_kt_search),
+    ("POST", r"/api/kt/search", api_kt_search),
+    ("POST", r"/api/kt/branch/create", api_kt_branch_create),
+    ("POST", r"/api/kt/branch/update", api_kt_branch_update),
+    ("POST", r"/api/kt/branch/delete", api_kt_branch_delete),
+    ("POST", r"/api/kt/point/move", api_kt_point_move),
+    ("POST", r"/api/kt/topic/move", api_kt_topic_move),
+    ("POST", r"/api/kt/topic/synth", api_kt_synth),
+    ("POST", r"/api/kt/synth/batch", api_kt_synth_batch),
+    ("GET", r"/api/kt/synth/status", api_kt_synth_status),
+    ("GET", r"/api/kt/synth/pending", api_kt_synth_pending),
+    ("POST", r"/api/kt/synth/stop", api_kt_synth_stop),
+    ("GET", r"/api/kt/points/(\d+)", api_kt_point),
+    ("POST", r"/api/kt/build", api_kt_build),
+    ("GET", r"/api/kt/status", api_kt_status),
+    ("POST", r"/api/kt/stop", api_kt_stop),
+    ("GET", r"/api/kt/docs", api_kt_docs),
+    ("POST", r"/api/kt/decompose/(\d+)", api_kt_decompose),
+    ("POST", r"/api/ai/chat", api_ai_chat),
+    ("POST", r"/api/ai/answer", api_ai_answer),
+    ("GET", r"/api/ai/search", api_ai_search),
+    ("POST", r"/api/ai/search", api_ai_search),
+    ("POST", r"/api/ai/kb/add", api_ai_kb_add),
+    ("GET", r"/api/ai/kb/tree", api_ai_kb_tree),
+    ("GET", r"/api/ai/kb/point/(\d+)", api_ai_kb_point),
+    ("GET", r"/api/kt/duplicates", api_kt_duplicates),
+    ("POST", r"/api/kt/reclassify", api_kt_reclassify),
+    ("POST", r"/api/syn/make", api_syn_make),
+    ("GET", r"/api/syn/history", api_syn_history),
+    ("GET", r"/api/syn/(\d+)", api_syn_get),
+    ("POST", r"/api/syn/(\d+)/save", api_syn_save),
+    ("GET", r"/api/syn/suggest", api_syn_suggest),
+    ("POST", r"/api/cat/all", api_cat_all),
+    ("GET", r"/api/cat/status", api_cat_status),
+    ("GET", r"/api/kt/doc/(\d+)/points", api_kt_doc_points),
+    ("POST", r"/api/kt/duplicates/delete", api_kt_dedup_delete),
+    ("POST", r"/api/kt/duplicates/merge", api_kt_dedup_merge),
+    ("POST", r"/api/ai/split", api_ai_split),
     ("GET", r"/api/health", api_health),
     ("GET", r"/api/stats", api_stats),
     ("GET", r"/api/entries", api_entries_list),
@@ -2247,9 +2986,9 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         raw = self.rfile.read(length)
         try:
-            return json.loads(raw.decode("utf-8"))
+            return json.loads(raw.decode("utf-8-sig"))
         except Exception:
-            return {}
+            raise ValueError("请求体不是合法的 JSON")
 
     def _handle(self, method):
         parsed = urlparse(self.path)
@@ -2276,7 +3015,27 @@ class Handler(BaseHTTPRequestHandler):
         # 静态文件
         if method != "GET":
             return self._json(405, {"error": "method not allowed"})
+        if path.startswith("/media/"):
+            return self._serve_media(path[len("/media/"):])
         return self._serve_static(path)
+
+    def _serve_media(self, rel):
+        """把采集到的图片/视频原样送出（限定在 data/media 下，防目录穿越）。"""
+        rel = (rel or "").replace("\\", "/")
+        if not rel or ".." in rel:
+            return self._json(403, {"error": "forbidden"})
+        root = os.path.normpath(os.path.join(db.DATA_DIR, "media"))
+        fp = os.path.normpath(os.path.join(root, rel))
+        if not (fp == root or fp.startswith(root + os.sep)) or not os.path.isfile(fp):
+            return self._json(404, {"error": "not found"})
+        ext = os.path.splitext(fp)[1].lower()
+        ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
+        try:
+            with open(fp, "rb") as f:
+                data = f.read()
+        except OSError:
+            return self._json(404, {"error": "not found"})
+        self._send(200, data, ctype)
 
     def _serve_lib_file(self, query):
         """下载文件库里的产出文件（越界路径直接拒绝）。"""
@@ -2347,10 +3106,13 @@ def main():
         if a.isdigit():
             port = int(a)
     db.init_db()
+    _apply_workspace()
     httpd = ThreadingHTTPServer((host, port), Handler)
     print(f"助跑AI 文本知识库 已启动 → http://{host}:{port}")
-    # 自动打开浏览器（设置 DSH_TEXTDB_NO_BROWSER=1 可关闭，便于无头测试）
-    if not os.environ.get("DSH_TEXTDB_NO_BROWSER"):
+    # 只有脱离内置外壳（单独跑 server.py）时才唤起系统浏览器：
+    # 内置 exe 会带 TEXTDB_NO_UI=1，界面由软件自己的 WebView2 窗口承载。
+    # DSH_TEXTDB_NO_BROWSER=1 用于无头测试。
+    if not os.environ.get("DSH_TEXTDB_NO_BROWSER") and not os.environ.get("TEXTDB_NO_UI"):
         def _open():
             try:
                 import webbrowser

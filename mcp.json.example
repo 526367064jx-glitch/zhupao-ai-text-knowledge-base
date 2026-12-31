@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "text-knowledge-base": {
+      "command": "python",
+      "args": ["D:/01/文本数据库/源码与构建记录/app/mcp_server.py"],
+      "env": {
+        "ZP_API_BASE": "http://127.0.0.1:8765"
+      }
+    }
+  }
+}

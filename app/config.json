@@ -1,50 +1,48 @@
-﻿{
-    "app_name":  "助跑AI 文本知识库",
-    "version":  "1.13.0",
-    "server":  {
-                   "host":  "127.0.0.1",
-                   "port":  8765
-               },
-    "engines":  {
-                    "python":  "engines/python/python.exe",
-                    "ffmpeg":  "engines/bin/ffmpeg.exe",
-                    "ffprobe":  "engines/bin/ffprobe.exe",
-                    "ytdlp":  "engines/bin/yt-dlp/yt-dlp.exe",
-                    "models_dir":  "engines/models",
-                    "whisper_model":  "small",
-                    "whisper_device":  "cpu",
-                    "whisper_compute_type":  "default"
-                },
-    "llm":  {
-                "base_url":  "https://new.21r.cn/v1",
-                "api_key":  "",
-                "model":  "deepseek-v4.1-flash-1214",
-                "temperature":  0.7
-            },
-    "library":  {
-                    "dir":  ""
-                },
-    "download":  {
-                     "audio_format":  "mp3",
-                     "video_height":  360
-                 },
-    "features":  {
-                     "combine_max":  24,
-                     "storm_deep":  true,
-                     "autobuild_limit":  80,
-                     "autobuild_on_import":  false,
-                     "open_browser":  true,
-                     "graph_limit":  180,
-                     "auto_penetrate":  true
-                 },
-    "exports":  {
-                    "dir":  "01_文本导出",
-                    "format":  "md",
-                    "include_meta":  true,
-                    "split_by_category":  false,
-                    "graph_on_export":  true
-                },
-    "workspace":  {
-
-                  }
+{
+  "app_name": "助跑AI 文本知识库",
+  "version": "1.32.0",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "engines": {
+    "python": "engines/python/python.exe",
+    "ffmpeg": "engines/bin/ffmpeg.exe",
+    "ffprobe": "engines/bin/ffprobe.exe",
+    "ytdlp": "engines/bin/yt-dlp/yt-dlp.exe",
+    "models_dir": "engines/models",
+    "whisper_model": "small",
+    "whisper_device": "cpu",
+    "whisper_compute_type": "default"
+  },
+  "llm": {
+    "base_url": "https://new.21r.cn/v1",
+    "api_key": "",
+    "model": "deepseek-v4.1-flash-1214",
+    "temperature": 0.7
+  },
+  "library": {
+    "dir": ""
+  },
+  "download": {
+    "audio_format": "mp3",
+    "video_height": 360
+  },
+  "features": {
+    "combine_max": 24,
+    "storm_deep": true,
+    "autobuild_limit": 80,
+    "autobuild_on_import": false,
+    "open_browser": true,
+    "graph_limit": 180,
+    "auto_penetrate": true
+  },
+  "exports": {
+    "dir": "01_文本导出",
+    "format": "md",
+    "include_meta": true,
+    "split_by_category": false,
+    "graph_on_export": true
+  },
+  "workspace": {}
 }

@@ -207,7 +207,7 @@ body, button, input, select, textarea {
 /* ---------- 左侧边栏：固定、无滚动、无上下拖动 ---------- */
 .sidebar {
   width: 240px !important; flex: 0 0 240px !important;
-  height: 100vh; overflow: hidden !important;
+  height: 100%; overflow: hidden !important;
   display: flex; flex-direction: column; gap: 0 !important;
   padding: 0 0 10px !important;
   background: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.5)) !important;

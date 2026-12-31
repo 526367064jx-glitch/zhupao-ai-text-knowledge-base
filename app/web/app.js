@@ -51,6 +51,11 @@ const VIEW_META = {
   domains: ['领域管理', '按内容划分领域 · 归入知识架构'],
   structure: ['结构图', '组织架构图 · 思维导图'],
   knowledge: ['知识架构', '组织架构树 · 思维逻辑图 · 批注溯源 · 融合'],
+  knowtree: ['知识树', '领域 → 主题 → 知识点 · 点开看具体内容与知识脉络'],
+  orbit: ['知识轮盘', '转动圆盘 · 领域 → 主题 → 知识点 · 点开看内容与脉络'],
+  dedup: ['查重去重', '就在本页扫描、对比、处理重复知识点 · 放入文件时自动强制查重'],
+  ingest: ['网址采集', '帖子 / 网页 / 视频链接 → 入库并自动挂上知识树'],
+  caps: ['能力中心', 'MarkItDown / QMD / Defuddle / Knap / 画布 / 数据视图 · 点开就能调用'],
   graph: ['知识图谱', '串联成网 · 动态关联 · 可导出'],
   outputs: ['产出与文件库', '产出归档 · 导出导入 · 整库备份'],
   settings: ['设置', 'AI 模型与引擎配置'],
@@ -207,9 +212,287 @@ function render() {
   if (state.view === 'refine') return renderRefine(c);
   if (state.view === 'structure') return renderStructure(c);
   if (state.view === 'knowledge') return renderKnowledge(c);
+  if (state.view === 'knowtree') return renderKnowTree(c);
+  if (state.view === 'orbit') return renderOrbit(c);
+  if (state.view === 'dedup') return renderDedupView(c);
+  if (state.view === 'ingest') return renderIngest(c);
+  if (state.view === 'caps') return renderCapCenter(c);
   if (state.view === 'graph') return renderGraph(c);
   if (state.view === 'outputs') return renderOutputs(c);
   if (state.view === 'settings') return renderSettings(c);
+}
+
+/* ---------------- 能力中心 ---------------- */
+function capState() {
+  if (!state.caps) state.caps = { list: [], groups: [], readiness: {}, sel: '', q: '', result: null };
+  return state.caps;
+}
+function capFind(name) {
+  const s = capState();
+  for (let i = 0; i < s.list.length; i++) if (s.list[i].name === name) return s.list[i];
+  return null;
+}
+function capPill(ok, text) {
+  return '<span class="cp-pill ' + (ok ? 'ok' : 'bad') + '">' + esc(text) + '</span>';
+}
+async function renderCapCenter(c) {
+  c.innerHTML = '<div class="empty"><span class="spin"></span> 加载能力清单…</div>';
+  let d;
+  try { d = await api('/cap/list'); }
+  catch (e) { c.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
+  const s = capState();
+  s.list = d.caps || []; s.groups = d.groups || []; s.readiness = d.readiness || {};
+  if (!s.sel && s.list.length) s.sel = s.list[0].name;
+  c.innerHTML = '<div class="cp-wrap">'
+    + '<aside class="cp-side">'
+    + '<input id="cpQ" class="cp-q" placeholder="搜能力：检索 / 画布 / 笔记 / 模板…">'
+    + '<div class="cp-ready" id="cpReady"></div>'
+    + '<div id="cpList" class="cp-list"></div>'
+    + '</aside>'
+    + '<section class="cp-main" id="cpMain"></section>'
+    + '</div>';
+  const q = $('#cpQ', c);
+  if (q) q.oninput = () => { s.q = (q.value || '').trim().toLowerCase(); capPaintList(); };
+  capPaintReady(); capPaintList(); capPaintMain();
+}
+function capPaintReady() {
+  const box = $('#cpReady'); if (!box) return;
+  const r = capState().readiness || {};
+  const items = [['markitdown', 'MarkItDown'], ['qmd', 'QMD'], ['defuddle', 'Defuddle'],
+                 ['knap', 'Knap'], ['obsidian_cli', 'Obsidian CLI']];
+  box.innerHTML = items.map(x => capPill(!!(r[x[0]] || {}).ready, x[1])).join('')
+    + '<button class="btn btn-sm btn-ghost" id="cpSelf">自检</button>';
+  const b = $('#cpSelf');
+  if (b) b.onclick = async () => {
+    b.disabled = true; b.textContent = '自检中…';
+    try {
+      const z = await api('/cap/selftest');
+      const line = (z.checks || []).map(x => x.cap + ':' + (x.ok ? '通过' : '失败')).join(' ');
+      toast((z.ok ? '全部就绪 · ' : '有问题 · ') + line);
+    } catch (e) { toast(e.message, 'warn'); }
+    b.disabled = false; b.textContent = '自检';
+  };
+}
+function capPaintList() {
+  const box = $('#cpList'); if (!box) return;
+  const s = capState();
+  const q = s.q || '';
+  const byGroup = {};
+  (s.list || []).forEach(cp => {
+    if (q && (cp.name + ' ' + cp.label + ' ' + cp.description).toLowerCase().indexOf(q) < 0) return;
+    (byGroup[cp.group] = byGroup[cp.group] || []).push(cp);
+  });
+  const labels = {};
+  (s.groups || []).forEach(g => { labels[g.key] = g.label; });
+  let html = '';
+  (s.groups || []).forEach(g => {
+    const arr = byGroup[g.key]; if (!arr || !arr.length) return;
+    html += '<div class="cp-group">' + esc(labels[g.key] || g.key) + '</div>';
+    arr.forEach(cp => {
+      html += '<div class="cp-item' + (cp.name === s.sel ? ' sel' : '') + '" data-cap="' + esc(cp.name) + '">'
+        + '<span class="cp-item-n">' + esc(cp.label) + '</span>'
+        + '<span class="cp-item-k">' + esc(cp.name) + '</span></div>';
+    });
+  });
+  box.innerHTML = html || '<div class="cp-empty">没有匹配的能力</div>';
+  $$('#cpList .cp-item').forEach(el => {
+    el.onclick = () => {
+      s.sel = el.dataset.cap; s.result = null;
+      capPaintList(); capPaintMain();
+      const m = $('#cpMain'); if (m) m.scrollTop = 0;
+    };
+  });
+}
+function capField(p) {
+  const id = 'cpf_' + p.key;
+  const req = p.required ? '<b class="cp-req">必填</b>' : '';
+  const help = p.help ? '<div class="cp-help">' + esc(p.help) + '</div>' : '';
+  const dv = (p.default === undefined || p.default === null) ? '' : p.default;
+  let ctl = '';
+  if (p.options && p.options.length) {
+    ctl = '<select id="' + id + '">' + p.options.map(o => {
+      const sv = String(o);
+      return '<option value="' + esc(sv) + '"' + (sv === String(dv) ? ' selected' : '') + '>'
+        + esc(sv === '' ? '（空）' : sv) + '</option>';
+    }).join('') + '</select>';
+  } else if (p.type === 'bool') {
+    const on = (dv === true || dv === 'true');
+    ctl = '<label class="cp-check"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> 开启</label>';
+  } else if (p.type === 'text') {
+    ctl = '<textarea id="' + id + '" rows="5" placeholder="' + esc(p.help || '') + '">'
+      + esc(dv === '' ? '' : String(dv)) + '</textarea>';
+  } else if (p.type === 'array') {
+    const v = Array.isArray(dv) ? dv.join('\n') : (dv || '');
+    ctl = '<textarea id="' + id + '" rows="3" placeholder="一行一条，也可以直接贴 JSON 数组">' + esc(v) + '</textarea>';
+  } else if (p.type === 'object') {
+    ctl = '<textarea id="' + id + '" rows="6" placeholder="{ }">{}</textarea>';
+  } else if (p.type === 'int' || p.type === 'number') {
+    ctl = '<input type="number" id="' + id + '" value="' + esc(String(dv)) + '">';
+  } else {
+    ctl = '<input type="text" id="' + id + '" value="' + esc(dv === '' ? '' : String(dv)) + '">';
+  }
+  return '<label class="cp-field"><span class="cp-lb">' + esc(p.label) + req + '</span>'
+    + ctl + help + '</label>';
+}
+function capPaintMain() {
+  const box = $('#cpMain'); if (!box) return;
+  const s = capState();
+  const cp = capFind(s.sel);
+  if (!cp) { box.innerHTML = '<div class="empty">左面选一个能力。</div>'; return; }
+  const fields = (cp.params || []).map(p => capField(p)).join('');
+  box.innerHTML = '<div class="cp-head"><h2>' + esc(cp.label) + '</h2>'
+    + '<code class="cp-name">' + esc(cp.name) + '</code></div>'
+    + '<div class="cp-desc">' + esc(cp.description) + '</div>'
+    + (cp.returns ? '<div class="cp-ret">返回 ' + esc(cp.returns) + '</div>' : '')
+    + '<div class="cp-form" id="cpForm">' + (fields || '<div class="hint">这个能力不需要参数，直接执行。</div>') + '</div>'
+    + '<div class="cp-actions"><button class="btn btn-primary" id="cpRun">执行</button>'
+    + '<span class="hint" id="cpStat"></span></div>'
+    + '<div class="cp-res" id="cpRes">' + capResultHtml(s.result, cp) + '</div>';
+  const rb = $('#cpRun');
+  if (rb) rb.onclick = () => capRun(cp);
+  bindCpHits();
+}
+function capArgs(cp) {
+  const args = {};
+  (cp.params || []).forEach(p => {
+    const el = document.getElementById('cpf_' + p.key);
+    if (!el) return;
+    if (p.type === 'bool') { args[p.key] = !!el.checked; return; }
+    const raw = el.value;
+    if (p.type === 'array') {
+      const t = (raw || '').trim();
+      if (!t) return;
+      if (t.charAt(0) === '[') { try { args[p.key] = JSON.parse(t); return; } catch (e) { } }
+      args[p.key] = t.split('\n').map(x => x.trim()).filter(Boolean);
+      return;
+    }
+    if (p.type === 'object') {
+      const t = (raw || '').trim();
+      if (!t || t === '{}') return;
+      try { args[p.key] = JSON.parse(t); } catch (e) { toast(p.label + ' 不是合法 JSON', 'warn'); }
+      return;
+    }
+    if (raw === '' || raw === null) return;
+    args[p.key] = raw;
+  });
+  return args;
+}
+async function capRun(cp) {
+  const s = capState();
+  const args = capArgs(cp);
+  const st = $('#cpStat'); const rb = $('#cpRun');
+  if (rb) { rb.disabled = true; rb.textContent = '执行中…'; }
+  if (st) st.innerHTML = '<span class="spin"></span> 正在调用 ' + esc(cp.name) + '…';
+  const t0 = Date.now();
+  try {
+    const data = await api('/cap/run', { method: 'POST', body: { cap: cp.name, args } });
+    s.result = { cap: cp.name, data, ms: Date.now() - t0 };
+    if (st) st.textContent = '完成 · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒';
+  } catch (e) {
+    s.result = { cap: cp.name, error: e.message, ms: Date.now() - t0 };
+    if (st) st.textContent = '失败';
+  }
+  if (rb) { rb.disabled = false; rb.textContent = '执行'; }
+  const res = $('#cpRes'); if (res) res.innerHTML = capResultHtml(s.result, cp);
+  bindCpHits();
+}
+function capHitsHtml(rows) {
+  if (!rows.length) return '<div class="hint">没有命中。</div>';
+  return '<div class="cp-hits">' + rows.map(h => {
+    const ref = h.ref || {};
+    const attr = (ref.kind === 'entry' && ref.id) ? ' data-eid="' + ref.id + '"' : '';
+    const score = (h.score === null || h.score === undefined) ? '' : Number(h.score).toFixed(2);
+    return '<div class="cp-hit"' + attr + '>'
+      + '<div class="cp-hit-h"><b>' + esc(h.title || ref.title || '') + '</b><span>' + esc(score) + '</span></div>'
+      + '<div class="cp-hit-s">' + esc(h.snippet || '') + '</div></div>';
+  }).join('') + '</div>';
+}
+function capResultHtml(r, cp) {
+  if (!r) return '<div class="empty">执行结果会显示在这里。</div>';
+  if (r.error) return '<div class="cp-err">' + esc(r.error) + '</div>';
+  const d = r.data || {};
+  let out = '<div class="cp-res-h">' + esc(r.cap) + ' · ' + ((r.ms || 0) / 1000).toFixed(1) + ' 秒'
+    + (d.ok === false ? ' · <b class="cp-fail">失败</b>' : '') + '</div>';
+  if (d.ok === false && d.error) out += '<div class="cp-err">' + esc(d.error) + '</div>';
+  if (typeof d.markdown === 'string' && d.markdown) out += '<div class="cp-md">' + md(d.markdown) + '</div>';
+  else if (typeof d.text === 'string' && d.text) out += '<pre class="cp-pre">' + esc(d.text.slice(0, 8000)) + '</pre>';
+  else if (typeof d.content === 'string' && d.content) out += '<pre class="cp-pre">' + esc(d.content.slice(0, 8000)) + '</pre>';
+  if (Array.isArray(d.results)) out += capHitsHtml(d.results);
+  if (Array.isArray(d.entries) && d.entries.length) {
+    out += '<div class="cp-files">' + d.entries.map(x => '<span class="cp-file">'
+      + esc(x.name) + (x.dir ? ' /' : '') + '</span>').join('') + '</div>';
+  }
+  out += '<details class="cp-json"><summary>原始返回 JSON</summary><pre class="cp-pre">'
+    + esc(JSON.stringify(d, null, 1).slice(0, 20000)) + '</pre></details>';
+  return out;
+}
+function bindCpHits() {
+  $$('#cpRes .cp-hit[data-eid]').forEach(el => {
+    el.onclick = () => openReader(+el.dataset.eid, 'caps');
+  });
+}
+
+/* ---------------- 网址采集 ---------------- */
+async function renderIngest(c) {
+  c.innerHTML = `
+    <div class="card">
+      <div class="panel-title"><svg><use href="#i-link"/></svg>网址采集 · 帖子 / 网页 / 视频</div>
+      <div class="hint">X 帖子：自动取作者、正文、引用贴与互动数据，图片和视频封面下载到本地；普通网页：MarkItDown 转 Markdown，保留标题层级 / 列表 / 表格；视频页：登记标题、简介、封面。一次可粘多条，每行一条。</div>
+      <textarea id="ingText" rows="7" placeholder="https://x.com/xxx/status/123&#10;https://example.com/article"></textarea>
+      <div class="ing-opts">
+        <label><input type="checkbox" id="ingImg" checked> 下载图片</label>
+        <label><input type="checkbox" id="ingVid"> 下载视频（慢）</label>
+        <label><input type="checkbox" id="ingKt" checked> 入库后自动穿透整理并挂上知识树</label>
+        <label><input type="checkbox" id="ingPer"> 每条单独成文</label>
+      </div>
+      <div class="ing-actions">
+        <button class="btn btn-primary" id="ingGo">开始采集</button>
+        <span class="hint" id="ingStat"></span>
+      </div>
+      <div class="hint" style="margin-top:6px">网页正文抓取受登录态限制，需要登录才看得到的页面请先把内容复制成文本，用「文本库 → 新建 / 粘贴」入库。</div>
+    </div>
+    <div class="card" id="ingResult"><div class="empty">粘贴网址后点「开始采集」。</div></div>`;
+  const stat = $('#ingStat', c), box = $('#ingResult', c), go = $('#ingGo', c);
+  go.onclick = async () => {
+    const text = ($('#ingText', c).value || '').trim();
+    if (!text) return toast('先粘贴至少一条网址', 'warn');
+    go.disabled = true;
+    stat.innerHTML = '<span class="spin"></span> 采集中，网页多时慢一些…';
+    box.innerHTML = '<div class="empty"><span class="spin"></span> 正在抓取并入库…</div>';
+    try {
+      const r = await api('/ingest/url', { method: 'POST', body: {
+        text,
+        images: $('#ingImg', c).checked,
+        video: $('#ingVid', c).checked,
+        auto_kt: $('#ingKt', c).checked,
+        per_url: $('#ingPer', c).checked,
+      } });
+      stat.textContent = `完成 ${r.count || 0} / ${r.urls || 0} 条`;
+      const rows = r.results || [];
+      if (!rows.length) { box.innerHTML = '<div class="empty">没有拿到内容。可能被站点拦截或需要登录。</div>'; return; }
+      box.innerHTML = `<div class="panel-title">采集结果 · ${rows.length}</div>` + rows.map(x => `
+        <div class="ing-row${x.error ? ' bad' : ''}">
+          <div class="ing-row-h"><span class="ing-title">${esc(x.title || '(无标题)')}</span>
+            <span class="ing-meta">${esc(x.kind || '')} · ${x.chars || 0} 字 · ${esc(x.engine || '')}${x.images ? ' · ' + x.images + ' 图' : ''}${x.duplicate ? ' · 已存在' : ''}</span></div>
+          ${x.error ? `<div class="ing-err">${esc(x.error)}</div>` : ''}
+          <div class="ing-row-b">
+            ${x.entry_id ? `<button class="btn btn-sm" data-read="${x.entry_id}">阅读</button>` : ''}
+            <span class="ing-url">${esc(x.url || '')}</span>
+          </div>
+        </div>`).join('');
+      box.querySelectorAll('[data-read]').forEach(b => b.onclick = () => openReader(+b.dataset.read, 'ingest'));
+      if (r.publish && (r.publish.running || r.publish.started)) {
+        const ph = document.createElement('div');
+        ph.className = 'hint';
+        ph.style.marginTop = '8px';
+        ph.textContent = '✓ 已在后台把新内容同步进 Obsidian 镜像并刷新 QMD 索引，稍后 agent 的混合检索即可搜到。';
+        box.appendChild(ph);
+      }
+    } catch (e) {
+      stat.textContent = '';
+      box.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+    } finally { go.disabled = false; }
+  };
 }
 
 /* ---------------- 总览 ---------------- */
@@ -454,8 +737,11 @@ async function scanOneWatch(id) {
 async function importWatchFiles(fid, paths, isAll) {
   if (!paths || !paths.length) return toast('请先勾选文件', 'warn');
   try {
-    toast(isAll ? `正在导入全部 ${paths.length} 个文件到未分类（待整理）…` : `正在导入 ${paths.length} 个文件到未分类（待整理）…`);
-    const r = await api('/folders/import', { method: 'POST', body: { id: fid, paths } });
+    toast(isAll ? `正在强制查重：读取全部 ${paths.length} 个文件…` : `正在强制查重：读取 ${paths.length} 个文件…`);
+    const r = await apiImportWithReview('/folders/import', { id: fid, paths }, {
+      subtitle: (isAll ? '观察文件夹 · 全部待导入文件' : '观察文件夹 · 已勾选文件') + `（${paths.length} 个）`
+    });
+    if (!r) { toast('已取消导入，没有写入任何内容'); return; }
     const f = state.libWatch.find(x => x.id === fid);
     if (f && r.folder) Object.assign(f, r.folder);
     state.libFolderSel = new Set();
@@ -465,8 +751,7 @@ async function importWatchFiles(fid, paths, isAll) {
     state.libCat = 'none';
     await loadEntries();
     const res = r.result || {};
-    const errs = (res.errors || []).length;
-    toast(`已导入 ${res.created || 0} 篇到未分类（待整理）` + (res.skipped ? ` · 跳过重复 ${res.skipped} 篇` : '') + (errs ? ` · 失败 ${errs} 个` : ''));
+    toast(importResultToast(res) + ' → 未分类（待整理）');
   } catch (e) { toast('导入失败：' + e.message, 'err'); }
 }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
@@ -1442,6 +1727,11 @@ async function renderSettings(c) {
     + '<label class="field small"><span>温度</span><input id="sTemp" type="number" step="0.1" min="0" max="2" value="' + (llm.temperature == null ? 0.7 : llm.temperature) + '"></label></div>'
     + '<div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" id="sSave"><svg><use href="#i-save"/></svg>保存 AI 配置</button>'
     + '<button class="btn btn-sm" id="sTest">测试连接</button><span id="sTestOut" class="hint"></span></div></div>'
+    + '<div class="card" style="margin-top:16px"><div class="panel-title"><svg><use href="#i-folder"/></svg>存储位置</div>'
+    + '<div class="hint" style="margin-bottom:8px">产出（整理库 / 知识图 / 会话记录 / 导出）默认落在软件目录下的 <span class="mono">助跑AI_产出</span>，想换盘或换目录直接改这里，保存后立刻生效，旧文件不搬家。</div>'
+    + '<label class="field"><span>产出目录</span><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="wOut" class="mono" placeholder="留空＝软件目录下的 助跑AI_产出" value="' + esc(((s.workspace || {}).output_dir) || '') + '" style="flex:1;min-width:260px"><button class="btn" id="wOutPick">浏览…</button><button class="btn" id="wOutReset">恢复默认</button></div></label>'
+    + '<div class="hint mono" id="wOutEff">当前生效：' + esc(((s.workspace || {}).output_dir_effective) || '') + '</div>'
+    + '<div style="margin-top:12px"><button class="btn btn-primary btn-sm" id="wOutSave"><svg><use href="#i-save"/></svg>保存存储位置</button><span id="wOutMsg" class="hint" style="margin-left:10px"></span></div></div>'
     + '<div class="card" style="margin-top:16px"><div class="panel-title"><svg><use href="#i-folder"/></svg>数据与备份</div>'
     + '<div class="hint">数据库 <span class="mono">data/knowledge.sqlite</span> · 产出文件在 <span class="mono">文件库\\</span></div>'
     + '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" id="sBackup">一键备份整库</button>'
@@ -1486,6 +1776,19 @@ async function renderSettings(c) {
   $('#sGraph').onclick = async () => {
     try { const r = await api('/graph/export', { method: 'POST', body: {} }); toast('已导出：' + r.html); }
     catch (err) { toast(err.message, 'err'); }
+  };
+  const woPick = $('#wOutPick');
+  if (woPick) woPick.onclick = () => {
+    state.pickFolderCallback = (p) => { const i = $('#wOut'); if (i) i.value = p; };
+    pickFolder('');
+  };
+  const woReset = $('#wOutReset');
+  if (woReset) woReset.onclick = () => { const i = $('#wOut'); if (i) i.value = ''; };
+  const woSave = $('#wOutSave');
+  if (woSave) woSave.onclick = async () => {
+    const r = await post({ workspace: { output_dir: $('#wOut').value.trim() } }, '#wOutMsg');
+    const eff = $('#wOutEff'); if (eff && r && r.output_dir) eff.textContent = '当前生效：' + r.output_dir;
+    toast('产出目录已更新');
   };
   $('#sOut').onclick = () => setView('outputs');
   $('#sBackup').onclick = async () => {
@@ -1730,18 +2033,17 @@ function paintBulkbar() {
   $('#doImport').onclick = async () => {
     const paths = selList.map(x => x.path);
     const btn = $('#doImport');
-    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 导入中…';
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 强制查重中…';
     try {
-      const r = await api('/import', {
-        method: 'POST', body: {
-          paths, root: state.files.root,
-          category_id: catSel.value ? +catSel.value : null,
-        }
-      });
-      toast(`导入完成：新增/更新 ${r.created.length} 个，跳过 ${r.skipped.length} 个`);
+      const r = await apiImportWithReview('/import', {
+        paths, root: state.files.root,
+        category_id: catSel.value ? +catSel.value : null,
+      }, { subtitle: `文件工作台 · 已选 ${paths.length} 个文件` });
+      if (!r) { toast('已取消导入，没有写入任何内容'); paintBulkbar(); return; }
+      toast(importResultToast(r));
       await loadCategories();
       await doScan();
-    } catch (e) { toast(e.message, 'err'); btn.disabled = false; btn.textContent = '批量导入'; }
+    } catch (e) { toast(e.message, 'err'); paintBulkbar(); }
   };
 }
 
@@ -1757,8 +2059,11 @@ async function previewDisk(path) {
     {
       text: '导入这一篇', cls: 'btn-primary', onClick: async (m, close) => {
         try {
-          const r = await api('/import', { method: 'POST', body: { paths: [path], root: state.files.root } });
-          toast(`已导入 ${r.created.length} 个`); close(); await loadCategories(); await doScan();
+          const r = await apiImportWithReview('/import', { paths: [path], root: state.files.root }, {
+            subtitle: '文件工作台 · 单个文件预览'
+          });
+          if (!r) { toast('已取消导入，没有写入任何内容'); return; }
+          toast(importResultToast(r)); close(); await loadCategories(); await doScan();
         } catch (e) { toast(e.message, 'err'); }
       }
     }]);
@@ -1936,8 +2241,25 @@ function readerHtml(e) {
       </div>
     </header>
     <div class="rd-body">${md(e.content)}</div>
+    ${mediaBlock(e)}
     <footer class="rd-foot">— 读完 · ${words(e.word_count)} 字 —</footer>
   </article>`;
+}
+
+/* 原文附带的图片 / 视频（X 帖子等采集来的媒体） */
+function mediaBlock(e) {
+  const ms = (e.media || []).filter(m => m.exists && m.url_local);
+  if (!ms.length) return '';
+  const card = (m) => m.kind === 'image'
+    ? `<a class="rd-media-item" href="${esc(m.url_local)}" target="_blank" rel="noreferrer">
+         <img src="${esc(m.url_local)}" alt="${esc(m.alt || '')}" loading="lazy">
+         ${m.alt ? `<span class="rd-media-cap">${esc(m.alt)}</span>` : ''}</a>`
+    : `<div class="rd-media-item"><video src="${esc(m.url_local)}" controls preload="metadata"></video>
+         <span class="rd-media-cap">${esc(m.alt || '视频')}</span></div>`;
+  return `<div class="rd-media">
+    <div class="rd-media-h">原文附带媒体 · ${ms.length}</div>
+    <div class="rd-media-grid">${ms.map(card).join('')}</div>
+  </div>`;
 }
 
 /* 文本里的说话人 / 观点来源 */
@@ -3556,7 +3878,8 @@ async function renderDomains(c) {
 async function renderDashboardV13(c) {
   c.innerHTML = '<div class="empty"><span class="spin"></span> 加载中…</div>';
   const [st, recent, cats] = await Promise.all([api('/stats'), api('/entries?limit=14&brief=1'), api('/categories')]);
-  const flat = (cats.flat || []).slice().sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 6);
+  const flat = (cats.flat || []).filter(x => (x.count || 0) > 0).sort((a, b) => (b.count || 0) - (a.count || 0)).slice(0, 8);
+  const uncat = (cats.flat || []).reduce((s, x) => s + (x.id == null ? (x.count || 0) : 0), 0);
   c.innerHTML = '<div class="dash">'
     + '<div class="dash-stats">'
     + '<div class="ds"><div class="k">条目</div><div class="v">' + st.entries + '</div></div>'
@@ -3574,7 +3897,8 @@ async function renderDashboardV13(c) {
       ['reader', 'i-reader', '沉浸阅读', '长文舒适读']].map(q =>
       '<div class="dq" data-go="' + q[0] + '"><svg><use href="#' + q[1] + '"/></svg><div><div class="t">' + q[2] + '</div><div class="d">' + q[3] + '</div></div></div>').join('')
     + '</div>'
-    + '<div class="dash-cats"><div class="dc-head">分类分布</div>'
+    + '<div class="dash-cats"><div class="dc-head">分类分布<span class="dc-tools"><button class="btn btn-sm" id="dcCatAll" title="按内容把未分类的原文全部归入分类">一键归类</button><button class="btn btn-sm btn-ghost" id="dcCatRefresh" title="刷新分类分布">刷新</button></span></div>'
+    + '<div class="dc-uncat hint" id="dcUncat"></div>'
     + (flat.length ? flat.map(x => '<div class="dc-row"><span class="dc-n">' + esc(x.name) + '</span><span class="dc-bar"><i style="width:' + Math.max(4, Math.round(100 * (x.count || 0) / Math.max(1, flat[0].count || 1))) + '%"></i></span><span class="dc-c">' + (x.count || 0) + '</span></div>').join('') : '<div class="hint">还没有分类</div>')
     + '</div></div>'
     + '<div class="dash-recent"><div class="dr-head"><span>最近收录</span><span class="hint">双击进沉浸阅读 · 右键更多</span></div>'
@@ -3874,3 +4198,373 @@ async function openAssetPackDialog() {
   if (scopeSel) scopeSel.onchange = () => { catsEl.hidden = scopeSel.value !== 'category'; };
 }
 
+/* ================================================================
+   知识树 KnowTree：领域 → 主题 → 知识点 三级穿透浏览
+   ================================================================ */
+function ktState() {
+  if (!state.kt) state.kt = { sel: { type: 'overview' }, tree: null, buildTimer: null };
+  return state.kt;
+}
+function ktStars(n) {
+  n = +n || 0; let s = '';
+  for (let i = 1; i <= 5; i++) s += `<span class="kt-star ${i <= n ? 'on' : ''}">★</span>`;
+  return `<span class="kt-stars" title="重要度 ${n}/5">${s}</span>`;
+}
+async function renderKnowTree(c) {
+  const kt = ktState();
+  c.innerHTML = `<div class="kt-wrap">
+    <aside class="kt-side">
+      <div class="kt-side-head">
+        <div><div class="kt-side-title">知识树</div><div class="kt-side-sub" id="ktSideSub">领域 · 主题 · 知识点</div></div>
+        <div class="kt-side-acts">
+          <button class="btn btn-sm btn-primary" id="ktBuildBtn">批量穿透</button>
+          <button class="btn btn-sm" id="ktSynthAllBtn" title="把每个主题下的知识点批量融合成知识脉络">批量脉络</button>
+        </div>
+      </div>
+      <div class="kt-stats" id="ktStats"></div>
+      <div class="kt-progress" id="ktProgress" style="display:none"></div>
+      <div class="kt-tree" id="ktTree"><div class="empty"><span class="spin"></span> 加载中…</div></div>
+    </aside>
+    <section class="kt-main" id="ktMain"><div class="empty"><span class="spin"></span> 加载中…</div></section>
+  </div>`;
+  $('#ktBuildBtn').onclick = () => ktBuildDialog();
+  $('#ktSynthAllBtn').onclick = () => ktSynthAllDialog();
+  await ktLoad();
+  try { const s = await api('/kt/status'); if (s && s.running) ktStartPoll(); } catch (e) {}
+  try { const s2 = await api('/kt/synth/status'); if (s2 && s2.running) ktStartSynthPoll(); } catch (e) {}
+}
+async function ktLoad() {
+  const kt = ktState();
+  try { kt.tree = await api('/kt/tree'); }
+  catch (e) { const t = $('#ktTree'); if (t) t.innerHTML = `<div class="empty">加载失败：${esc(e.message)}</div>`; return; }
+  ktRenderSide(); ktRenderMain();
+}
+function ktRenderSide() {
+  const kt = ktState(); const d = kt.tree; if (!d) return;
+  const s = d.stats || {};
+  const st = $('#ktStats'); if (st) st.innerHTML = `
+    <div class="kt-stat"><b>${s.points || 0}</b><span>知识点</span></div>
+    <div class="kt-stat"><b>${s.domains || 0}/${s.topics || 0}</b><span>领域 / 主题</span></div>
+    <div class="kt-stat"><b>${s.docs_done || 0}/${s.docs_total || 0}</b><span>已穿透文档</span></div>
+    <div class="kt-stat"><b>${s.docs_pending || 0}</b><span>待穿透</span></div>`;
+  const sub = $('#ktSideSub'); if (sub) sub.textContent = `共 ${s.points || 0} 个知识点 · 来自 ${s.docs_done || 0} 篇`;
+  const box = $('#ktTree'); if (!box) return;
+  const domains = d.domains || [];
+  if (!domains.length) {
+    box.innerHTML = `<div class="empty" style="padding:30px 12px"><b>知识树还是空的</b><br>点右上「批量穿透」，AI 会把文档拆成知识点挂到树上。</div>`;
+    return;
+  }
+  box.innerHTML = domains.map(dm => `
+    <div class="kt-dom" data-dom="${esc(dm.domain)}">
+      <div class="kt-dom-row"><span class="kt-caret">▾</span><span class="kt-dom-name">${esc(dm.domain)}</span><span class="kt-n">${dm.point_count}</span></div>
+      <div class="kt-topics">
+        ${(dm.topics || []).map(tp => `
+          <div class="kt-topic-group">
+            <div class="kt-topic" data-dom="${esc(dm.domain)}" data-topic="${esc(tp.topic)}"><span class="kt-topic-name">${esc(tp.topic)}</span><span class="kt-n2">${tp.point_count}</span></div>
+            <div class="kt-points">
+              ${(tp.points || []).map(p => `<div class="kt-pt" data-pid="${p.id}"><span class="kt-dot i${p.importance}"></span><span class="kt-pt-name">${esc(p.title)}</span></div>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('.kt-dom-row').forEach(r => r.onclick = () => {
+    const dom = r.closest('.kt-dom'); dom.classList.toggle('collapsed');
+    r.querySelector('.kt-caret').textContent = dom.classList.contains('collapsed') ? '▸' : '▾';
+  });
+  box.querySelectorAll('.kt-topic').forEach(t => t.onclick = e => {
+    e.stopPropagation(); ktSelect('topic', { domain: t.dataset.dom, topic: t.dataset.topic });
+  });
+  box.querySelectorAll('.kt-pt').forEach(p => p.onclick = e => {
+    e.stopPropagation(); ktSelect('point', { id: +p.dataset.pid });
+  });
+  ktMarkSideActive();
+}
+function ktRenderMain() {
+  const kt = ktState(); const sel = kt.sel || { type: 'overview' };
+  if (!$('#ktMain')) return;
+  if (sel.type === 'domain' && sel.domain) return ktRenderDomain(sel.domain);
+  if (sel.type === 'topic' && sel.domain && sel.topic) return ktRenderTopic(sel.domain, sel.topic);
+  if (sel.type === 'point' && sel.id) return ktRenderPoint(sel.id);
+  return ktRenderOverview();
+}
+function ktRenderOverview() {
+  const kt = ktState(); const d = kt.tree || {}; const s = d.stats || {};
+  const m = $('#ktMain'); if (!m) return;
+  const domains = d.domains || [];
+  const cards = domains.map(dm => `
+    <div class="kt-card kt-domcard" data-dom="${esc(dm.domain)}">
+      <div class="kt-domcard-h"><span>${esc(dm.domain)}</span><span class="kt-badge">${dm.point_count}</span></div>
+      <div class="kt-domcard-sub">${dm.topic_count} 个主题 · ${dm.point_count} 个知识点</div>
+      <div class="kt-domcard-topics">${(dm.topics || []).slice(0, 6).map(t => `<span class="kt-chip">${esc(t.topic)}</span>`).join('')}</div>
+    </div>`).join('');
+  m.innerHTML = `
+    <div class="kt-main-head"><div><h2>知识树总览</h2>
+      <div class="kt-main-sub">先把知识收进树里：${s.points || 0} 个知识点，分布在 ${s.domains || 0} 个领域、${s.topics || 0} 个主题。点任一领域 → 主题 → 知识点，逐层看到具体内容、知识脉络和文章范围。</div></div></div>
+    ${s.docs_pending > 0 ? `<div class="kt-banner"><span>还有 <b>${s.docs_pending}</b> 篇文档尚未穿透整理。</span><button class="btn btn-sm btn-primary" id="ktBuild2">开始批量穿透</button></div>` : ''}
+    ${(s.synth_pending > 0) ? `<div class="kt-banner kt-banner-warn"><span>还有 <b>${s.synth_pending}</b> 个主题（≥3 个知识点）还没有「知识脉络」，点进去只能现算。</span><button class="btn btn-sm btn-primary" id="ktSynthAll">批量生成脉络</button></div>` : (s.synth_topics ? `<div class="kt-banner"><span>已有 <b>${s.synth_topics}</b> 个主题预生成知识脉络，点进主题即可看到综合脉络与发散问题。</span></div>` : '')}
+    ${(s.unclassified > 0 || s.weak > 0) ? `<div class="kt-banner kt-banner-warn"><span>还有 <b>${(s.unclassified || 0) + (s.weak || 0)}</b> 个知识点未归好类（未分类或兜底分类）。</span><button class="btn btn-sm btn-primary" id="ktReclassify">强制分类</button></div>` : ''}
+    <div class="kt-banner" id="ktVec"></div>
+    ${domains.length ? `<div class="kt-cards">${cards}</div>` : `<div class="empty" style="padding:50px 20px"><b>还没有知识点</b><br>点左侧「批量穿透」，AI 会把每篇文档拆成知识点并挂到知识树上。</div>`}`;
+  m.querySelectorAll('.kt-domcard').forEach(el => el.onclick = () => ktSelect('domain', { domain: el.dataset.dom }));
+  const b2 = $('#ktBuild2'); if (b2) b2.onclick = () => ktBuildDialog();
+  const sa = $('#ktSynthAll'); if (sa) sa.onclick = () => ktSynthAllDialog();
+  const rc2 = $('#ktReclassify');
+  if (rc2) rc2.onclick = async () => {
+    rc2.disabled = true; rc2.textContent = '分类中…';
+    try {
+      const r = await api('/kt/reclassify', { method: 'POST', body: { use_ai: true, refresh_weak: true } });
+      toast('已强制分类 ' + (r.updated || 0) + ' 个知识点，剩余未分类 ' + (r.left || 0));
+      await ktLoad(); ktRenderMain();
+    } catch (e) { toast(e.message, 'warn'); rc2.disabled = false; rc2.textContent = '强制分类'; }
+  };
+  ktLoadVectorInfo();
+}
+/* 语义检索（向量）建索引进度：让用户知道 AI 什么时候能做语义找法 */
+async function ktLoadVectorInfo() {
+  const box = $('#ktVec'); if (!box) return;
+  let st;
+  try { st = await api('/int/qmd/embed'); }
+  catch (e) { try { st = { progress: await api('/int/qmd/progress') }; } catch (e2) { box.remove(); return; } }
+  const p = st.progress || {};
+  if (st.running) setTimeout(() => { if ($('#ktVec')) ktLoadVectorInfo(); }, 8000);
+  if (!$('#ktVec')) return;
+  if (!p || p.ok === false) { box.remove(); return; }
+  const done = (p.percent || 0) >= 100;
+  box.className = 'kt-banner' + (done ? '' : ' kt-banner-warn');
+  box.innerHTML = done
+    ? `<span>全文检索 + 语义检索已就绪：<b>${p.documents}</b> 篇文档、<b>${p.chunks}</b> 个向量块已建索引，AI 可以按意思找内容。</span>`
+    : `<span>语义检索建索引中：<b>${p.embedded_docs || 0}</b>/${p.documents} 篇（${p.percent || 0}%）。建完之前 AI 只能按关键词找。</span>
+       <button class="btn btn-sm btn-primary" id="ktVecGo">继续建索引</button>`;
+  const go = $('#ktVecGo');
+  if (!go) return;
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = '启动中…';
+    try {
+      await api('/int/qmd/embed', { method: 'POST', body: {} });
+      toast('已在后台建索引，进度会自动刷新');
+      setTimeout(() => { if ($('#ktVec')) ktLoadVectorInfo(); }, 6000);
+    } catch (e) { toast(e.message, 'warn'); }
+    go.disabled = false; go.textContent = '继续建索引';
+  };
+}
+async function ktRenderDomain(domain) {
+  const m = $('#ktMain'); if (!m) return;
+  m.innerHTML = `<div class="empty"><span class="spin"></span> 加载中…</div>`;
+  let d; try { d = await api('/kt/domain?domain=' + encodeURIComponent(domain)); }
+  catch (e) { m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!$('#ktMain')) return;
+  const topics = d.topics || [];
+  const cards = topics.map(t => `
+    <div class="kt-card kt-topiccard" data-topic="${esc(t.topic)}">
+      <div class="kt-topiccard-h"><span>${esc(t.topic)}</span><span class="kt-badge">${t.point_count}</span></div>
+      <div class="kt-topiccard-sub">${t.source_count} 篇来源</div>
+      <div class="kt-topiccard-lead">${esc(t.lead_title || '')}</div>
+    </div>`).join('') || `<div class="empty">这个领域还没有主题。</div>`;
+  m.innerHTML = `
+    <div class="kt-crumb"><a data-nav="overview">总览</a><span>/</span><b>${esc(domain)}</b></div>
+    <div class="kt-main-head"><div><h2>${esc(domain)}</h2><div class="kt-main-sub">${topics.length} 个主题，共 ${d.point_count || 0} 个知识点 · ${(d.sources || []).length} 篇来源文件。点主题看具体知识，点文件读原文。</div></div></div>
+    <div class="kt-cards">${cards}</div>
+    <div class="kt-sec"><div class="kt-sec-h">分类下的文件 · ${(d.sources || []).length} 篇</div>
+      <div class="kt-files">${(d.sources || []).map(s => `<div class="kt-file" data-eid="${s.entry_id}"><span class="kt-file-title">${esc(s.title)}</span><span class="kt-file-meta">${esc(s.category_name || '')} · ${words(s.word_count)}字</span></div>`).join('') || '<span class="kt-muted">无</span>'}</div></div>`;
+  bindKtCrumb();
+  m.querySelectorAll('.kt-topiccard').forEach(el => el.onclick = () => ktSelect('topic', { domain, topic: el.dataset.topic }));
+  m.querySelectorAll('.kt-file').forEach(el => el.onclick = () => openReader(+el.dataset.eid, 'knowtree'));
+}
+async function ktRenderTopic(domain, topic) {
+  const m = $('#ktMain'); if (!m) return;
+  m.innerHTML = `<div class="empty"><span class="spin"></span> 加载中…</div>`;
+  let d; try { d = await api('/kt/topic?domain=' + encodeURIComponent(domain) + '&topic=' + encodeURIComponent(topic)); }
+  catch (e) { m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!$('#ktMain')) return;
+  const points = d.points || [];
+  const pts = points.map(p => `
+    <div class="kt-kp" data-pid="${p.id}">
+      <div class="kt-kp-h"><span class="kt-kp-title">${esc(p.title)}</span>${ktStars(p.importance)}</div>
+      <div class="kt-kp-thesis">${esc(p.thesis)}</div>
+      <div class="kt-kp-body">${esc((p.body || '').slice(0, 130))}${(p.body || '').length > 130 ? '…' : ''}</div>
+      <div class="kt-kp-tags">${(p.tags || []).map(t => `<span class="kt-tag">${esc(t)}</span>`).join('')}${p.mode === 'offline' ? '<span class="kt-tag warn">离线</span>' : ''}</div>
+    </div>`).join('') || '<div class="empty">暂无知识点。</div>';
+  const syn = d.synthesis
+    ? `<div class="kt-synth"><div class="kt-synth-h">知识脉络 <span class="kt-synth-time">${esc(fmtDate(d.synth_updated_at))}</span></div>
+         <div class="kt-synth-body">${inlineMd(d.synthesis)}</div>
+         ${(d.synth_questions || []).length ? `<div class="kt-synth-q"><b>可发散的问题</b><ul>${d.synth_questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}
+       </div>`
+    : `<div class="kt-synth kt-synth-empty"><span>把这些知识点融合成一段「知识脉络」，并给出可以继续发散的问题。</span><button class="btn btn-sm" id="ktSynthBtn">生成主题脉络</button></div>`;
+  m.innerHTML = `
+    <div class="kt-crumb"><a data-nav="overview">总览</a><span>/</span><a data-nav="domain" data-dom="${esc(domain)}">${esc(domain)}</a><span>/</span><b>${esc(topic)}</b></div>
+    <div class="kt-main-head"><div><h2>${esc(topic)}</h2><div class="kt-main-sub">${points.length} 个知识点 · ${(d.sources || []).length} 篇来源文章</div></div></div>
+    ${syn}
+    <div class="kt-kps">${pts}</div>
+    <div class="kt-sec"><div class="kt-sec-h">来源文件 · ${(d.sources || []).length} 篇</div>
+      <div class="kt-files">${(d.sources || []).map(s => `<div class="kt-file" data-eid="${s.entry_id}"><span class="kt-file-title">${esc(s.title)}</span><span class="kt-file-meta">${esc(s.category_name || '')} · ${words(s.word_count)}字</span></div>`).join('') || '<span class="kt-muted">无</span>'}</div></div>`;
+  bindKtCrumb();
+  m.querySelectorAll('.kt-kp').forEach(el => el.onclick = () => ktSelect('point', { id: +el.dataset.pid }));
+  m.querySelectorAll('.kt-file').forEach(el => el.onclick = () => openReader(+el.dataset.eid, 'knowtree'));
+  const sb = $('#ktSynthBtn'); if (sb) sb.onclick = () => ktSynth(domain, topic);
+}
+async function ktRenderPoint(pid) {
+  const m = $('#ktMain'); if (!m) return;
+  m.innerHTML = `<div class="empty"><span class="spin"></span> 加载中…</div>`;
+  let p; try { p = await api('/kt/points/' + pid); }
+  catch (e) { m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!$('#ktMain')) return;
+  if (!p) { m.innerHTML = '<div class="empty">知识点不存在。</div>'; return; }
+  const sib = (p.siblings || []).map(x => `<div class="kt-link" data-pid="${x.id}">${esc(x.title)}</div>`).join('') || '<span class="kt-muted">无</span>';
+  const rel = (p.related || []).map(x => `<div class="kt-link kt-rel" data-pid="${x.id}"><span class="kt-rel-badge">${esc(x.relation || '相关')}</span><span class="kt-link-dom">${esc(x.domain)}·${esc(x.topic)}</span>${esc(x.title)}${x.cross_doc && x.entry_title ? `<span class="kt-rel-src">· 出自《${esc(x.entry_title)}》</span>` : ''}</div>`).join('') || '<span class="kt-muted">暂无（标签重叠或结论相近的知识点会自动出现）</span>';
+  const docK = (p.doc_knowledge || []).map(x => `<div class="kt-link" data-pid="${x.id}"><span class="kt-link-dom">${esc(x.domain)}·${esc(x.topic)}</span>${esc(x.title)}</div>`).join('');
+  const srcs = (p.sources || []).map(s => `
+    <div class="kt-src">
+      <div class="kt-src-h"><span class="kt-src-title">${esc(s.title)}</span><span class="kt-src-meta">${esc(s.category_name || '未分类')} · ${words(s.word_count)}字</span></div>
+      ${s.quote ? `<div class="kt-src-quote">“${esc(s.quote)}”</div>` : (s.summary ? `<div class="kt-src-quote">${esc(s.summary)}</div>` : '')}
+      <button class="btn btn-sm kt-src-read" data-eid="${s.entry_id}">阅读全文</button>
+    </div>`).join('') || '<div class="empty">无来源记录</div>';
+  const topicSyn = p.topic_synthesis ? `<div class="kt-sec"><div class="kt-sec-h">所属主题的整体知识脉络 · ${esc(p.topic_point_count || 0)} 个知识点融合<a data-nav="topic" data-dom="${esc(p.domain)}" data-topic="${esc(p.topic)}" class="kt-sec-link">进入「${esc(p.topic)}」</a></div>
+    <div class="kt-synth-body">${inlineMd(p.topic_synthesis)}</div>
+    ${(p.topic_questions || []).length ? `<div class="kt-synth-q"><b>可发散的问题</b><ul>${p.topic_questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}</div>`
+    : `<div class="kt-sec"><div class="kt-sec-h">所属主题的整体知识脉络</div><div class="kt-sec-sub">这个主题还没生成脉络。<a data-nav="topic" data-dom="${esc(p.domain)}" data-topic="${esc(p.topic)}" class="kt-sec-link">进入「${esc(p.topic)}」生成</a></div></div>`;
+  m.innerHTML = `
+    <div class="kt-crumb"><a data-nav="overview">总览</a><span>/</span><a data-nav="domain" data-dom="${esc(p.domain)}">${esc(p.domain)}</a><span>/</span><a data-nav="topic" data-dom="${esc(p.domain)}" data-topic="${esc(p.topic)}">${esc(p.topic)}</a><span>/</span><b>${esc(p.title)}</b></div>
+    <div class="kt-point">
+      <div class="kt-point-h"><h2>${esc(p.title)}</h2>${ktStars(p.importance)}</div>
+      <div class="kt-thesis">${esc(p.thesis)}</div>
+      <div class="kt-body">${md(p.body || '')}</div>
+      ${p.evidence ? `<div class="kt-evidence"><div class="kt-evidence-h">原文证据</div>“${esc(p.evidence)}”</div>` : ''}
+      <div class="kt-kp-tags" style="margin-top:6px">${(p.tags || []).map(t => `<span class="kt-tag">${esc(t)}</span>`).join('')}</div>
+      ${(p.questions || []).length ? `<div class="kt-q"><b>可继续深挖</b><ul>${p.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}
+    </div>
+    ${topicSyn}
+    <div class="kt-sec"><div class="kt-sec-h">知识脉络 · 和谁串联</div>
+      <div class="kt-sec-sub">同主题的其他知识点（同题异文）</div><div class="kt-links">${sib}</div>
+      <div class="kt-sec-sub">跨文件、跨主题/跨领域的知识串联（按标签与结论相似度自动关联）</div><div class="kt-links">${rel}</div>
+    </div>
+    <div class="kt-sec"><div class="kt-sec-h">本文知识串联</div>
+      <div class="kt-sec-sub">同一篇文章里拆出的其他知识点（一份文件可同时含思维模型、商业洞察等多类知识）</div>
+      <div class="kt-links">${docK || '<span class="kt-muted">无</span>'}</div>
+    </div>
+    <div class="kt-sec"><div class="kt-sec-h">文章范围 · ${(p.sources || []).length} 篇来源</div><div class="kt-srcs">${srcs}</div></div>`;
+  bindKtCrumb();
+  m.querySelectorAll('.kt-link').forEach(el => el.onclick = () => ktSelect('point', { id: +el.dataset.pid }));
+  m.querySelectorAll('.kt-src-read').forEach(b => b.onclick = () => openReader(+b.dataset.eid, 'knowtree'));
+}
+function ktSelect(type, payload) {
+  const kt = ktState();
+  kt.sel = Object.assign({ type }, payload || {});
+  ktMarkSideActive();
+  ktRenderMain();
+  const m = $('#ktMain'); if (m) m.scrollTop = 0;
+}
+function ktMarkSideActive() {
+  const kt = ktState(); const sel = kt.sel || {};
+  $$('#ktTree .kt-dom-row').forEach(r => r.classList.remove('sel'));
+  $$('#ktTree .kt-topic').forEach(t => { t.classList.remove('sel'); const g = t.closest('.kt-topic-group'); if (g) g.classList.remove('open'); });
+  $$('#ktTree .kt-pt').forEach(p => p.classList.remove('sel'));
+  if (sel.type === 'domain') {
+    $$('#ktTree .kt-dom').forEach(dm => { if (dm.dataset.dom === sel.domain) { const r = dm.querySelector('.kt-dom-row'); if (r) r.classList.add('sel'); } });
+  } else if (sel.type === 'topic') {
+    $$('#ktTree .kt-topic').forEach(t => { if (t.dataset.dom === sel.domain && t.dataset.topic === sel.topic) { t.classList.add('sel'); const g = t.closest('.kt-topic-group'); if (g) g.classList.add('open'); } });
+  } else if (sel.type === 'point') {
+    const el = $$('#ktTree .kt-pt').find(p => +p.dataset.pid === sel.id);
+    if (el) { el.classList.add('sel'); const g = el.closest('.kt-topic-group'); if (g) g.classList.add('open'); }
+  }
+}
+function bindKtCrumb() {
+  $$('#ktMain .kt-crumb a').forEach(a => a.onclick = () => {
+    if (a.dataset.nav === 'overview') ktSelect('overview', {});
+    else if (a.dataset.nav === 'domain') ktSelect('domain', { domain: a.dataset.dom });
+    else if (a.dataset.nav === 'topic') ktSelect('topic', { domain: a.dataset.dom, topic: a.dataset.topic });
+  });
+}
+async function ktSynth(domain, topic) {
+  const btn = $('#ktSynthBtn'); if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
+  try {
+    const r = await api('/kt/topic/synth', { method: 'POST', body: { domain, topic } });
+    if (r && r.ok) await ktRenderTopic(domain, topic);
+    else { toast((r && r.error) || '生成失败', 'err'); if (btn) { btn.disabled = false; btn.textContent = '生成主题脉络'; } }
+  } catch (e) { toast(e.message, 'err'); if (btn) { btn.disabled = false; btn.textContent = '生成主题脉络'; } }
+}
+function ktBuildDialog() {
+  const dlg = openDialog('批量穿透文档', `
+    <p class="kt-muted" style="margin:0 0 8px;line-height:1.6">AI 会把选中的文档逐篇拆成知识点（主题 / 论点 / 正文 / 原文证据 / 标签），并挂到知识树上。文档越多耗时越久，可分批进行。</p>
+    <div class="kt-field"><label>本批处理篇数</label>
+      <select id="ktLimitSel"><option value="20">20 篇</option><option value="50">50 篇</option><option value="100">100 篇</option><option value="0">全部剩余</option></select></div>
+    <div class="kt-muted" id="ktPendingTip"></div>`,
+    [{ text: '开始', cls: 'btn-primary', onClick: async (mask, close) => { const sel = $('#ktLimitSel', mask); const lim = sel ? +sel.value : 20; close(); await ktStartBuild(lim); } },
+     { text: '取消', onClick: (m, c) => c() }]);
+  api('/kt/overview').then(s => { const t = $('#ktPendingTip', dlg.mask); if (t) t.textContent = `当前还有 ${s.docs_pending} 篇未穿透（共 ${s.docs_total} 篇）。`; }).catch(() => {});
+}
+async function ktStartBuild(limit) {
+  try {
+    const r = await api('/kt/build', { method: 'POST', body: { limit: (limit === 0 ? 100000 : limit) } });
+    if (!r || !r.ok) { toast((r && r.error) || '无法开始', 'err'); return; }
+    toast('已开始批量穿透，共 ' + (r.total || 0) + ' 篇');
+    ktStartPoll();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function ktStartPoll() {
+  const kt = ktState();
+  if (kt.buildTimer) clearInterval(kt.buildTimer);
+  const box = $('#ktProgress'); if (box) box.style.display = 'block';
+  const tick = async () => {
+    if (!$('#ktProgress')) { clearInterval(kt.buildTimer); kt.buildTimer = null; return; }
+    let s; try { s = await api('/kt/status'); } catch (e) { return; }
+    const pct = s.total ? Math.round(s.done / s.total * 100) : 0;
+    const b = $('#ktProgress'); if (!b) { clearInterval(kt.buildTimer); kt.buildTimer = null; return; }
+    b.innerHTML = `<div class="kt-prog-l"><span>${s.running ? '穿透中…' : '已完成'}</span><span>${s.done}/${s.total} · 新增 ${s.points || 0} 知识点</span></div>
+      <div class="kt-bar"><i style="width:${pct}%"></i></div>
+      <div class="kt-prog-cur">${esc(s.current || '')}</div>`;
+    if (!s.running) {
+      clearInterval(kt.buildTimer); kt.buildTimer = null;
+      toast('批量穿透完成');
+      await ktLoad();
+    }
+  };
+  tick();
+  kt.buildTimer = setInterval(tick, 1800);
+}
+/* ---- 批量生成主题脉络（第三层：知识脉络） ---- */
+function ktSynthAllDialog() {
+  const dlg = openDialog('批量生成知识脉络', `
+    <p class="kt-muted" style="margin:0 0 8px;line-height:1.6">AI 会把每个主题下（至少 3 个知识点）的知识点融合成一段「知识脉络」+ 4~6 个发散问题，点进主题就能直接看到，不用现算。</p>
+    <div class="kt-field"><label>知识点门槛</label>
+      <select id="ktSynthMin"><option value="3">≥3 个知识点（推荐）</option><option value="2">≥2 个知识点</option><option value="5">≥5 个知识点</option></select></div>
+    <div class="kt-muted" id="ktSynthTip"></div>`,
+    [{ text: '开始生成', cls: 'btn-primary', onClick: async (mask, close) => { const s = $('#ktSynthMin', mask); const mp = s ? +s.value : 3; close(); await ktStartSynth(0, mp, false); } },
+     { text: '取消', onClick: (m, c) => c() }]);
+  api('/kt/synth/pending?min_points=3').then(r => { const t = $('#ktSynthTip', dlg.mask); if (t) t.textContent = `当前还有 ${r.count || 0} 个主题等待生成脉络。`; }).catch(() => {});
+}
+async function ktStartSynth(limit, minPoints, refresh) {
+  try {
+    const r = await api('/kt/synth/batch', { method: 'POST', body: { limit: limit || 0, min_points: minPoints || 3, refresh: !!refresh } });
+    if (!r || !r.ok) { toast((r && r.error) || '无法开始', 'err'); return; }
+    toast('已开始生成 ' + (r.total || 0) + ' 个主题的知识脉络');
+    ktStartSynthPoll();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function ktStartSynthPoll() {
+  const kt = ktState();
+  if (kt.synthTimer) clearInterval(kt.synthTimer);
+  const box = $('#ktProgress'); if (box) box.style.display = 'block';
+  const tick = async () => {
+    if (!$('#ktProgress')) { clearInterval(kt.synthTimer); kt.synthTimer = null; return; }
+    let s; try { s = await api('/kt/synth/status'); } catch (e) { return; }
+    const pct = s.total ? Math.round(s.done / s.total * 100) : 0;
+    const b = $('#ktProgress'); if (!b) { clearInterval(kt.synthTimer); kt.synthTimer = null; return; }
+    b.innerHTML = `<div class="kt-prog-l"><span>${s.running ? '生成脉络中…' : '已完成'}</span><span>${s.done}/${s.total} · 成功 ${s.ok_count || 0} 失败 ${s.failed || 0}</span></div>
+      <div class="kt-bar"><i style="width:${pct}%"></i></div>
+      <div class="kt-prog-cur">${esc(s.current || '')}</div>`;
+    if (!s.running) {
+      clearInterval(kt.synthTimer); kt.synthTimer = null;
+      toast('知识脉络生成完成：成功 ' + (s.ok_count || 0) + ' 个' + ((s.failed ? '，失败 ' + s.failed : '')));
+      await ktLoad(); ktRenderMain();
+    }
+  };
+  tick();
+  kt.synthTimer = setInterval(tick, 2500);
+}
+
+/* 知识轮盘：内嵌 iframe（在本程序内浏览，不再跳转新窗口） */
+function renderOrbit(c) {
+  c.innerHTML = '<iframe title="知识轮盘" src="/orbit2/index.html" '
+    + 'style="width:100%;height:calc(100vh - 140px);border:0;border-radius:14px;'
+    + 'background:#f8f6f0;box-shadow:0 8px 30px rgba(0,0,0,.06)"></iframe>';
+}

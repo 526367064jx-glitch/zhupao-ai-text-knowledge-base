@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知识轮盘 · 助跑AI 文本知识库</title>
+<link rel="stylesheet" href="orbit2.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="seal" aria-hidden="true">知</div>
+      <div class="brand-text">
+        <h1>知识轮盘</h1>
+        <p>领域 → 分支 → 知识点 → 原文；点开，看见知识的连接</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnSearch" class="search-btn" type="button" title="搜索知识点（快捷键 F）">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.4"/><path d="M12.8 12.8 17 17"/></svg>
+        <span>搜索知识点</span><kbd>F</kbd>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section id="stage" class="stage" aria-label="知识轮盘">
+      <span class="corner tl" aria-hidden="true">+</span>
+      <span class="corner tr" aria-hidden="true">+</span>
+      <span class="corner bl" aria-hidden="true">+</span>
+      <span class="corner br" aria-hidden="true">+</span>
+      <canvas id="wheel"></canvas>
+      <div id="crumbs" class="crumbs" aria-live="polite"></div>
+      <div id="stageLoading" class="stage-loading" hidden><span class="spin"></span><span id="stageLoadingText">正在展开…</span></div>
+      <div id="statsBar" class="statsbar"></div>
+      <div id="controls" class="controls">
+        <div class="ctrl-group zoom" role="group" aria-label="缩放">
+          <button type="button" id="btnZoomOut" title="缩小（滚轮）">−</button>
+          <span id="zoomLabel" class="zoom-label">100%</span>
+          <button type="button" id="btnZoomIn" title="放大（滚轮）">+</button>
+          <button type="button" id="btnZoomReset" title="重置视角（双击画面）" class="subtle">重置</button>
+        </div>
+        <div class="ctrl-group rotate" role="group" aria-label="自动旋转">
+          <button type="button" id="btnAuto" class="auto-btn" title="自动旋转开关" aria-pressed="true"><span id="autoIcon">❚❚</span><span id="autoLabel">自动旋转中</span></button>
+          <label class="speed-wrap" title="调节自动旋转速度">
+            <span>速度</span>
+            <input id="speedRange" type="range" min="5" max="100" step="1" value="35" aria-label="旋转速度">
+          </label>
+          <button type="button" id="btnDir" title="切换旋转方向">↻ 顺时针</button>
+        </div>
+      </div>
+      <div id="tooltip" class="tooltip" hidden></div>
+      <div id="emptyStage" class="empty-stage" hidden></div>
+    </section>
+
+    <aside id="rail" class="rail" aria-label="知识与分支信息"></aside>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="orbit2.js"></script>
+</body>
+</html>

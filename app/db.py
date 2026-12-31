@@ -59,12 +59,14 @@ def _deep_merge(base, over):
 
 
 def load_config():
-    with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+    # 用 utf-8-sig 读取：兼容用记事本 / Excel 编辑过、带 BOM 的 config.json，
+    # 避免 BOM 导致 json.load 抛错让整个服务启动失败。
+    with open(CONFIG_PATH, "r", encoding="utf-8-sig") as f:
         base = json.load(f)
     cfg = base
     if os.path.isfile(USER_CONFIG_PATH):
         try:
-            with open(USER_CONFIG_PATH, "r", encoding="utf-8") as f:
+            with open(USER_CONFIG_PATH, "r", encoding="utf-8-sig") as f:
                 user = json.load(f)
             if isinstance(user, dict):
                 cfg = _deep_merge(base, user)
@@ -253,6 +255,21 @@ CREATE TABLE IF NOT EXISTS watch_folders (
   scanned_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS entry_media (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+  url TEXT NOT NULL DEFAULT '',
+  local_path TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'image',
+  width INTEGER NOT NULL DEFAULT 0,
+  height INTEGER NOT NULL DEFAULT 0,
+  alt TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_entry_media ON entry_media(entry_id, sort);
 """
 
 FTS_SCHEMA = """
@@ -373,7 +390,7 @@ def _tag_ids(conn, tags):
 def create_entry(conn, title, content, raw_content="", summary="", source_type="paste",
                  source_url="", author="", platform="", category_id=None, tags=None,
                  is_derived=0, origin="", created_at=None, note="入库",
-                 attribution="", speakers=None):
+                 attribution="", speakers=None, commit=True):
     ts = created_at or now_iso()
     uid = uuid.uuid4().hex
     wc = count_words(content)
@@ -393,12 +410,13 @@ def create_entry(conn, title, content, raw_content="", summary="", source_type="
     )
     for tid in _tag_ids(conn, tags):
         conn.execute("INSERT OR IGNORE INTO entry_tags(entry_id,tag_id) VALUES(?,?)", (eid, tid))
-    conn.commit()
+    if commit:
+        conn.commit()
     return eid
 
 
 def update_entry(conn, entry_id, title=None, content=None, summary=None, note="编辑", category_id="__keep__", tags=None,
-                 attribution=None, speakers=None):
+                 attribution=None, speakers=None, commit=True):
     row = conn.execute("SELECT * FROM entries WHERE id=?", (entry_id,)).fetchone()
     if not row:
         return None
@@ -426,7 +444,8 @@ def update_entry(conn, entry_id, title=None, content=None, summary=None, note="�
         conn.execute("DELETE FROM entry_tags WHERE entry_id=?", (entry_id,))
         for tid in _tag_ids(conn, tags):
             conn.execute("INSERT OR IGNORE INTO entry_tags(entry_id,tag_id) VALUES(?,?)", (entry_id, tid))
-    conn.commit()
+    if commit:
+        conn.commit()
     return ver
 
 
@@ -523,7 +542,31 @@ def get_entry(conn, entry_id):
         "SELECT version,title,note,created_at FROM entry_versions WHERE entry_id=? ORDER BY version DESC", (entry_id,))]
     d["relations"] = [dict(r) for r in conn.execute(
         "SELECT id,src_id,dst_id,type,meta,created_at FROM relations WHERE dst_id=? OR src_id=? ORDER BY id DESC", (entry_id, entry_id))]
+    d["media"] = list_entry_media(conn, entry_id)
     return d
+
+
+def add_entry_media(conn, entry_id, url="", local_path="", kind="image", width=0, height=0,
+                    alt="", sort=0):
+    """给条目挂一张图/一段视频的元信息（文件由调用方落盘）。"""
+    cur = conn.execute(
+        "INSERT INTO entry_media(entry_id,url,local_path,kind,width,height,alt,sort,created_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?)",
+        (entry_id, url or "", local_path or "", kind or "image", int(width or 0), int(height or 0),
+         alt or "", int(sort or 0), now_iso()),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def list_entry_media(conn, entry_id):
+    try:
+        rows = conn.execute(
+            "SELECT id,url,local_path,kind,width,height,alt,sort FROM entry_media "
+            "WHERE entry_id=? ORDER BY sort, id", (entry_id,)).fetchall()
+    except Exception:
+        return []
+    return [dict(r) for r in rows]
 
 
 def delete_entry(conn, entry_id):
@@ -635,7 +678,7 @@ def stats(conn):
 
 # ---------------- file sources ----------------
 
-def save_source(conn, entry_id, info, text_hash_value="", images=None):
+def save_source(conn, entry_id, info, text_hash_value="", images=None, commit=True):
     """记录文件来源；同一路径重复导入时更新。"""
     conn.execute(
         """INSERT INTO file_sources(entry_id,path,folder,name,ext,kind,size,mtime,hash,images,imported_at)
@@ -648,7 +691,8 @@ def save_source(conn, entry_id, info, text_hash_value="", images=None):
          info.get("mtime", 0), text_hash_value,
          json.dumps(images or [], ensure_ascii=False), now_iso()),
     )
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def source_by_path(conn, path):
@@ -690,12 +734,19 @@ def delete_source(conn, entry_id):
     conn.commit()
 
 
-def bulk_import(conn, items, category_id=None, tags=None, attrib_fn=None):
+def bulk_import(conn, items, category_id=None, tags=None, attrib_fn=None, near_dup_fn=None,
+                allow_duplicates=None):
     """批量导入。items=[{info, text, images}]，返回 {created, skipped, errors}
 
     attrib_fn(text, title) -> {"speakers": [...], "attribution": str}，用于识别说话人。
+    near_dup_fn(text, title) -> None 或 (entry_id, title, similar_pct)：
+        内容级兜底去重（整个库里已有高度相似的文本就跳过），由调用方注入。
+    allow_duplicates: 用户人工确认「保留并入库」的重复文件路径集合；集合内的新文件
+        绕过哈希重复与 near_dup 兜底，允许与已有条目同时存在（原始条目与磁盘文件都不动）。
+    性能：所有写入共用一次提交，逐条用 SAVEPOINT 保证单条失败不影响整批。
     """
     created, skipped, errors = [], [], []
+    allow = set(allow_duplicates or ())
     for it in items:
         info = it["info"]
         text = (it.get("text") or "").strip()
@@ -707,24 +758,38 @@ def bulk_import(conn, items, category_id=None, tags=None, attrib_fn=None):
             skipped.append({"path": info["path"], "reason": "已导入且未修改"})
             continue
         hv = it.get("hash") or ""
-        if not old and hv and source_by_hash(conn, hv):
+        bypass_dup = info["path"] in allow
+        if not old and hv and not bypass_dup:
             dup = source_by_hash(conn, hv)
-            skipped.append({"path": info["path"], "reason": "内容重复：%s" % os.path.basename(dup["path"])})
-            continue
+            if dup:
+                skipped.append({"path": info["path"],
+                                "reason": "内容重复：%s" % os.path.basename(dup["path"])})
+                continue
         title = it.get("title") or info.get("name") or "未命名"
+        # 内容级去重：与全库已有文本做相似度兜底（不只是文件哈希相同）
+        if near_dup_fn and not old and not bypass_dup:
+            try:
+                hit = near_dup_fn(text, title)
+            except Exception:  # noqa: BLE001 去重失败不影响导入
+                hit = None
+            if hit:
+                skipped.append({"path": info["path"],
+                                "reason": "内容高度相似《%s》%s%%" % (hit[1], hit[2])})
+                continue
         att = {"speakers": [], "attribution": ""}
         if attrib_fn:
             try:
                 att = attrib_fn(text, title) or att
             except Exception as e:  # noqa: BLE001
                 errors.append({"path": info["path"], "error": "识别说话人失败: %s" % e})
+        conn.execute("SAVEPOINT bulk_item")
         try:
             if old:
                 eid = old["entry_id"]
                 update_entry(conn, eid, title=title, content=text,
                              summary=count_and_summary(text), note="文件更新重扫",
                              attribution=att.get("attribution", ""),
-                             speakers=att.get("speakers", []))
+                             speakers=att.get("speakers", []), commit=False)
                 created.append({"path": info["path"], "entry_id": eid, "updated": True})
             else:
                 eid = create_entry(
@@ -733,12 +798,16 @@ def bulk_import(conn, items, category_id=None, tags=None, attrib_fn=None):
                     category_id=category_id, tags=tags or ["文件导入"],
                     origin="文件：" + info["path"],
                     attribution=att.get("attribution", ""),
-                    speakers=att.get("speakers", []))
+                    speakers=att.get("speakers", []), commit=False)
                 created.append({"path": info["path"], "entry_id": eid, "updated": False})
-            save_source(conn, eid, info, hv, it.get("images"))
-            set_speakers(conn, eid, att.get("speakers", []), att.get("attribution", ""))
-        except Exception as e:  # noqa: BLE001
+            save_source(conn, eid, info, hv, it.get("images"), commit=False)
+            set_speakers(conn, eid, att.get("speakers", []), att.get("attribution", ""), commit=False)
+            conn.execute("RELEASE SAVEPOINT bulk_item")
+        except Exception as e:  # noqa: BLE001 单条失败只回滚这一条
+            conn.execute("ROLLBACK TO SAVEPOINT bulk_item")
+            conn.execute("RELEASE SAVEPOINT bulk_item")
             errors.append({"path": info["path"], "error": "%s: %s" % (type(e).__name__, e)})
+    conn.commit()
     return {"created": created, "skipped": skipped, "errors": errors}
 
 
@@ -760,7 +829,7 @@ def bulk_delete(conn, ids):
 
 # ---------------- speakers / attribution ----------------
 
-def set_speakers(conn, entry_id, speakers, attribution=None, source="auto", keep_manual=True):
+def set_speakers(conn, entry_id, speakers, attribution=None, source="auto", keep_manual=True, commit=True):
     """写入说话人表（用于跨文章检索“某人说过什么”）。keep_manual=True 时保留人工核对过的行。"""
     if keep_manual:
         conn.execute("DELETE FROM entry_speakers WHERE entry_id=? AND source='auto'", (entry_id,))
@@ -778,7 +847,8 @@ def set_speakers(conn, entry_id, speakers, attribution=None, source="auto", keep
              "manual" if s.get("manual") else source, ts))
     if attribution is not None:
         conn.execute("UPDATE entries SET attribution=? WHERE id=?", (attribution or "", entry_id))
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def entry_speakers(conn, entry_id):
